@@ -1,0 +1,9 @@
+{
+  "name": "rogueculus",
+  "private": true,
+  "type": "module",
+  "description": "No dependencies and no build step. This file only tells Node to treat .js files as ES modules for the tests.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
