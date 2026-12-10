@@ -2,14 +2,27 @@
 // object so the tests can run them without a browser.
 //
 // Each skill lives in a box 0..5. A first-try correct answer moves it up one
-// box, but at most once per run: mastery has to be shown on separate runs,
-// which is what makes this spaced repetition rather than cramming.
+// box, but at most once per calendar day: mastery has to be shown on separate
+// days, which is what makes this spaced repetition rather than cramming.
 // A miss drops it to box 1 (or 0 if it was already at 0 or 1).
-// A skill is "due" again after INTERVALS[box] completed runs.
+// A skill is "due" again INTERVAL_DAYS[box] days after you last saw it.
+//
+// Difficulty follows the box, plus a same-day boost: 3 correct in a row on a
+// skill today bumps its problems up one tier for the rest of the day.
+//
+// Answers given after peeking at Notes are "assisted": they never raise the
+// box and don't count toward accuracy, but a miss still drops the box.
 
 import { TOPICS, ALL_SKILLS, SKILL_BY_ID } from "./skills/index.js";
 
-export const INTERVALS = [0, 1, 2, 4, 8, 16];
+export const INTERVAL_DAYS = [0, 1, 2, 4, 8, 16];
+
+// Swappable clock so tests can pretend days pass.
+export const clock = { now: () => Date.now() };
+export function today() {
+  const d = new Date(clock.now());
+  return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
+}
 export const MASTERED_BOX = 4;
 export const TOPIC_UNLOCK_ACCURACY = 0.7;
 export const TOPIC_UNLOCK_MIN_ATTEMPTS = 8;
@@ -20,15 +33,18 @@ export function newProfile() {
     version: 1,
     runsCompleted: 0,
     runsWon: 0,
-    skills: {}, // id -> { box, lastRun, attempts, correct, seenPrimer, bestMs }
-    settings: { speedBonus: true, haptics: true },
+    skills: {}, // id -> see skillState()
+    settings: { speedBonus: true, haptics: true, notesCost: false },
     lemmasSeen: [],
   };
 }
 
 export function skillState(profile, id) {
   if (!profile.skills[id]) {
-    profile.skills[id] = { box: 0, lastRun: -1, promotedRun: -1, attempts: 0, correct: 0, seenPrimer: false, bestMs: null };
+    profile.skills[id] = {
+      box: 0, lastDay: null, promotedDay: null, attempts: 0, correct: 0, assisted: 0,
+      seenPrimer: false, bestMs: null, streakDay: null, streak: 0,
+    };
   }
   return profile.skills[id];
 }
@@ -41,20 +57,38 @@ export function isMastered(profile, id) {
   return (profile.skills[id]?.box ?? 0) >= MASTERED_BOX;
 }
 
-// Record a first attempt at a problem. Retries after a miss don't count here.
-export function recordAttempt(profile, id, correct) {
+// The tier (1-3) to ask this skill at right now.
+export function currentTier(profile, id) {
+  const s = profile.skills[id];
+  if (!s) return 1;
+  const boost = s.streakDay === today() && s.streak >= 3 ? 1 : 0;
+  return Math.min(3, tierFor(s.box) + boost);
+}
+
+// Record an answer to a fresh problem.
+export function recordAttempt(profile, id, correct, { assisted = false } = {}) {
   const s = skillState(profile, id);
-  s.attempts += 1;
-  if (correct) {
-    s.correct += 1;
-    if (s.promotedRun !== profile.runsCompleted) {
-      s.box = Math.min(5, s.box + 1);
-      s.promotedRun = profile.runsCompleted;
-    }
-  } else {
+  const d = today();
+  if (s.streakDay !== d) { s.streakDay = d; s.streak = 0; }
+  s.lastDay = d;
+  if (!correct) {
+    if (!assisted) s.attempts += 1;
+    else s.assisted = (s.assisted ?? 0) + 1;
     s.box = s.box <= 1 ? 0 : 1;
+    s.streak = 0;
+    return s;
   }
-  s.lastRun = profile.runsCompleted;
+  if (assisted) {
+    s.assisted = (s.assisted ?? 0) + 1;
+    return s;
+  }
+  s.attempts += 1;
+  s.correct += 1;
+  s.streak += 1;
+  if (s.promotedDay !== d) {
+    s.box = Math.min(5, s.box + 1);
+    s.promotedDay = d;
+  }
   return s;
 }
 
@@ -97,8 +131,8 @@ export function unlockedSkills(profile) {
 
 export function isDue(profile, id) {
   const s = profile.skills[id];
-  if (!s || s.lastRun < 0) return true;
-  return profile.runsCompleted - s.lastRun >= INTERVALS[s.box];
+  if (!s || s.lastDay == null) return true;
+  return today() - s.lastDay >= INTERVAL_DAYS[s.box];
 }
 
 // Choose the next skill to ask. Interleaving: never the same skill twice in a

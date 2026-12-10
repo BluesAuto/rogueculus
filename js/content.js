@@ -70,6 +70,36 @@ export const ENEMIES = {
     shape: "diamond", color: "#ef8354", art: null,
     taunt: "Determinant zero? Just invert me anyway.",
   },
+  overflow: {
+    name: "The Overflow", topic: "numtheory", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "hex", color: "#ffb4a2", art: null,
+    taunt: "My byte holds 255. Add one and I'm 256. Obviously.",
+  },
+  primesuspect: {
+    name: "The Prime Suspect", topic: "numtheory", hp: 15, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "diamond", color: "#b8c0ff", art: null,
+    taunt: "91 looks prime. It feels prime. Case closed.",
+  },
+  greedy: {
+    name: "The Greedy Shortcut", topic: "graphs", hp: 16, atk: 5, charge: 5, chargeEvery: 3,
+    shape: "graph", color: "#84a59d", art: null,
+    taunt: "Always take the cheapest road in front of you. What could be shorter?",
+  },
+  wanderer: {
+    name: "The Endless Wanderer", topic: "graphs", hp: 15, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "ring", color: "#95d5b2", art: null,
+    taunt: "Seven bridges, each crossed once. I'll find the route tomorrow.",
+  },
+  vanishing: {
+    name: "The Vanishing Gradient", topic: "calculus", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "slope", color: "#a3c4f3", art: null,
+    taunt: "Multiply enough tiny slopes and nobody has to learn anything.",
+  },
+  overshooter: {
+    name: "The Overshooter", topic: "calculus", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "spikes", color: "#ffd6a5", art: null,
+    taunt: "Learning rate 10. Why take small steps when you can leap past the answer?",
+  },
   // Elites
   overfitter: {
     name: "The Overfitter", topic: null, hp: 26, atk: 7, charge: 6, chargeEvery: 3, elite: true,
@@ -102,11 +132,29 @@ export const ENEMIES = {
     shape: "hex", color: "#90be6d", art: null,
     taunt: "Halve the distance forever. You'll never reach me.",
   },
+  hilbert: {
+    name: "Hilbert's Hotel", topic: "numtheory", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "hotel", color: "#cdb4db", art: null,
+    taunt: "Every room is full. Room for one more? Always. Room for infinitely more? Also yes.",
+  },
+  braess: {
+    name: "Braess's Paradox", topic: "graphs", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "graph", color: "#f7aef8", art: null,
+    taunt: "I built you a new road. Now everyone's commute takes longer.",
+  },
+  gabriel: {
+    name: "Gabriel's Horn", topic: "calculus", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "horn", color: "#e9c46a", art: null,
+    taunt: "You can fill me with paint, but you can never paint my surface.",
+  },
 };
 
-export const NORMAL_ENEMIES = ["signerror", "lefttoright", "converse", "doubleneg", "offbyone", "doublecount", "muddler", "gambler", "baserate", "optimizer", "constant", "commuter", "singular"];
+export const NORMAL_ENEMIES = [
+  "signerror", "lefttoright", "converse", "doubleneg", "offbyone", "doublecount", "muddler", "gambler", "baserate",
+  "optimizer", "constant", "commuter", "singular", "overflow", "primesuspect", "greedy", "wanderer", "vanishing", "overshooter",
+];
 export const ELITE_ENEMIES = ["hasty", "overfitter"];
-export const BOSSES = ["sorites", "birthday", "russell", "zeno"];
+export const BOSSES = ["sorites", "birthday", "russell", "zeno", "hilbert", "braess", "gabriel"];
 
 // Lemmas: passive pages that bend combat around the math.
 // `requires(profile)` gates a Lemma behind mastery; most are open from the start.
@@ -162,6 +210,24 @@ export const LEMMAS = {
     text: "Each correct probability answer adds +1 damage for the rest of the run.",
     requires: (profile, unlockedTopics) => unlockedTopics.includes("probability"),
     lockedHint: "Unlock the Probability topic.",
+  },
+  euclid: {
+    name: "Euclid's Algorithm",
+    text: "Correct Number theory answers deal +3 damage.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("numtheory"),
+    lockedHint: "Unlock the Number theory topic.",
+  },
+  shortest: {
+    name: "Shortest Path",
+    text: "Your first correct answer in each fight deals double damage.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("graphs"),
+    lockedHint: "Unlock the Graphs topic.",
+  },
+  descent: {
+    name: "Gradient Descent",
+    text: "Each miss lowers the current enemy's attack by 1 (down to 2). Learn from the slope.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("calculus"),
+    lockedHint: "Unlock the Calculus for ML topic.",
   },
   memoize: {
     name: "Memoize",

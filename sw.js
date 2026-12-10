@@ -6,7 +6,7 @@
 // this list and bumps VERSION so phones fetch the new files.
 // tests/offline.test.js fails if a game file is missing from this list.
 
-const VERSION = "v5";
+const VERSION = "v6";
 const CACHE = `rogueculus-${VERSION}`;
 
 const PRECACHE = [
@@ -21,17 +21,21 @@ const PRECACHE = [
   "js/content.js",
   "js/frac.js",
   "js/game.js",
+  "js/graphview.js",
   "js/main.js",
   "js/map.js",
   "js/mastery.js",
   "js/rng.js",
   "js/save.js",
   "js/skills/bigo.js",
+  "js/skills/calculus.js",
   "js/skills/counting.js",
   "js/skills/foundations.js",
+  "js/skills/graphs.js",
   "js/skills/index.js",
   "js/skills/linalg.js",
   "js/skills/logic.js",
+  "js/skills/numtheory.js",
   "js/skills/probability.js",
   "vendor/katex/fonts/KaTeX_AMS-Regular.woff2",
   "vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2",

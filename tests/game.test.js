@@ -6,27 +6,106 @@ import { makeRng } from "../js/rng.js";
 import { generateMap, reachable, ROWS } from "../js/map.js";
 import { SKILL_BY_ID } from "../js/skills/index.js";
 
-test("Leitner boxes move up once per run, drop on miss", () => {
+test("Leitner boxes move up once per day, drop on miss", () => {
+  const realNow = M.clock.now;
+  let t = Date.UTC(2026, 11, 10, 4);
+  M.clock.now = () => t;
+  try {
+    const p = M.newProfile();
+    M.recordAttempt(p, "c.range", true);
+    M.recordAttempt(p, "c.range", true);
+    assert.equal(p.skills["c.range"].box, 1, "only one promotion per day");
+    t += 86400000;
+    M.recordAttempt(p, "c.range", true);
+    t += 86400000;
+    M.recordAttempt(p, "c.range", true);
+    assert.equal(p.skills["c.range"].box, 3);
+    M.recordAttempt(p, "c.range", false);
+    assert.equal(p.skills["c.range"].box, 1);
+    M.recordAttempt(p, "c.range", false);
+    assert.equal(p.skills["c.range"].box, 0);
+  } finally {
+    M.clock.now = realNow;
+  }
+});
+
+test("reviews come due by days", () => {
+  const realNow = M.clock.now;
+  let t = Date.UTC(2026, 11, 10, 4);
+  M.clock.now = () => t;
+  try {
+    const p = M.newProfile();
+    M.recordAttempt(p, "f.order", true); // box 1
+    t += 86400000; M.recordAttempt(p, "f.order", true); // box 2, due in 2 days
+    assert.equal(M.isDue(p, "f.order"), false);
+    t += 86400000;
+    assert.equal(M.isDue(p, "f.order"), false);
+    t += 86400000;
+    assert.equal(M.isDue(p, "f.order"), true);
+  } finally {
+    M.clock.now = realNow;
+  }
+});
+
+test("three in a row today bumps the tier, without raising the box", () => {
   const p = M.newProfile();
-  M.recordAttempt(p, "c.range", true);
-  M.recordAttempt(p, "c.range", true);
-  assert.equal(p.skills["c.range"].box, 1, "only one promotion per run");
-  p.runsCompleted = 1;
-  M.recordAttempt(p, "c.range", true);
-  p.runsCompleted = 2;
-  M.recordAttempt(p, "c.range", true);
-  assert.equal(p.skills["c.range"].box, 3);
-  M.recordAttempt(p, "c.range", false);
-  assert.equal(p.skills["c.range"].box, 1);
-  M.recordAttempt(p, "c.range", false);
-  assert.equal(p.skills["c.range"].box, 0);
+  assert.equal(M.currentTier(p, "f.order"), 1);
+  for (let i = 0; i < 3; i++) M.recordAttempt(p, "f.order", true);
+  assert.equal(p.skills["f.order"].box, 1);
+  assert.equal(M.currentTier(p, "f.order"), 2);
+  M.recordAttempt(p, "f.order", false);
+  assert.equal(M.currentTier(p, "f.order"), 1);
+});
+
+test("assisted answers never promote and don't count toward accuracy", () => {
+  const p = M.newProfile();
+  M.recordAttempt(p, "f.order", true, { assisted: true });
+  assert.equal(p.skills["f.order"].box, 0);
+  assert.equal(p.skills["f.order"].attempts, 0);
+  assert.equal(p.skills["f.order"].assisted, 1);
+});
+
+test("peeking at Notes halves damage when the setting is on", () => {
+  for (const cost of [true, false]) {
+    const profile = M.newProfile();
+    profile.settings.notesCost = cost;
+    const run = G.newRun(profile, 99);
+    G.enterNode(profile, run, reachable(run.map, null)[0]);
+    G.dismissPrimer(profile, run);
+    G.peek(run);
+    const fb = G.submitAnswer(profile, run, correctAnswer(run), null);
+    assert.equal(fb.correct, true);
+    assert.equal(fb.assisted, cost);
+    assert.equal(fb.dealt, cost ? 3 : 6);
+    assert.equal(profile.skills["f.order"].box, cost ? 0 : 1);
+  }
+});
+
+test("Shortest Path doubles the first hit; Gradient Descent wears down the enemy", () => {
+  const profile = M.newProfile();
+  const run = G.newRun(profile, 99);
+  run.lemmas.push("shortest", "descent");
+  G.enterNode(profile, run, reachable(run.map, null)[0]);
+  G.dismissPrimer(profile, run);
+  const atk = run.fight.atk;
+  const miss = G.submitAnswer(profile, run, "-999", null);
+  assert.equal(miss.correct, false);
+  assert.equal(run.fight.atk, atk - 1);
+  G.continueFight(profile, run);
+  if (run.fight.showPrimer) G.dismissPrimer(profile, run);
+  const first = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.equal(first.dealt, 12, "6 base damage, doubled");
+  G.continueFight(profile, run);
+  if (run.fight.showPrimer) G.dismissPrimer(profile, run);
+  const second = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.ok(second.dealt < 12, "only the first correct answer is doubled");
 });
 
 test("skills unlock one at a time, topics at 70% over 8 attempts", () => {
   const p = M.newProfile();
   assert.deepEqual(M.unlockedSkills(p), ["f.order"], "only Foundations starts open");
   for (let i = 0; i < 8; i++) M.recordAttempt(p, "f.order", true);
-  assert.deepEqual(M.unlockedSkills(p).filter((id) => !id.startsWith("f.")), ["s.card", "b.log"], "then two tracks open");
+  assert.deepEqual(M.unlockedSkills(p).filter((id) => !id.startsWith("f.")), ["s.card", "b.log", "d.power"], "then three tracks open");
   M.recordAttempt(p, "s.card", true);
   M.recordAttempt(p, "s.card", true);
   assert.ok(M.unlockedSkills(p).includes("s.power"));
@@ -38,7 +117,9 @@ test("skills unlock one at a time, topics at 70% over 8 attempts", () => {
   // 8 attempts, 7 correct = 87.5%
   assert.equal(M.isTopicUnlocked(p, "counting"), true);
   assert.ok(M.unlockedSkills(p).includes("c.range"));
+  assert.ok(M.unlockedSkills(p).includes("n.mod"), "Number theory also branches off Sets & logic");
   assert.equal(M.isTopicUnlocked(p, "probability"), false);
+  assert.equal(M.isTopicUnlocked(p, "graphs"), false, "Graphs waits for Counting");
 });
 
 test("a topic you've practiced stays open even if its prerequisite isn't met", () => {

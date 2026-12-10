@@ -154,16 +154,22 @@ export function checkAnswer(text, expected, { allowExpr = true } = {}) {
   if (parsed) {
     if (!parsed.decimal) return parsed.value.eq(expected);
     if (parsed.value.eq(expected)) return true;
-    const places = parsed.places;
-    if (places < 2) return false;
-    const scale = 10 ** places;
-    return Math.round(expected.toNumber() * scale) === Math.round(parsed.value.toNumber() * scale);
+    if (parsed.places < 2) return false;
+    return withinHalfUnit(parsed.value, expected, parsed.places);
   }
   if (!allowExpr) return false;
   const v = evaluateExpression(text);
   if (!v) return false;
   if (v.eq(expected)) return true;
-  return text.includes(".") && Math.round(v.toNumber() * 100) === Math.round(expected.toNumber() * 100);
+  return text.includes(".") && withinHalfUnit(v, expected, 2);
+}
+
+// |a - b| <= half a unit in the last place, computed exactly. Plain
+// Math.round misjudges negatives that end in 5 (-1.1875 to 3 places).
+function withinHalfUnit(a, b, places) {
+  const diff = a.sub(b);
+  const num = diff.n < 0n ? -diff.n : diff.n;
+  return num * 2n * 10n ** BigInt(places) <= diff.d;
 }
 
 // Small integer helpers used by generators and tests.

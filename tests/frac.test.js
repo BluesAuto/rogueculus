@@ -73,3 +73,11 @@ test("numbers-only skills reject expressions", () => {
   assert.ok(!checkAnswer("2+3*16", F(50), { allowExpr: false }));
   assert.ok(checkAnswer("2+3*16", F(50)));
 });
+
+test("negative decimals round the same way as positive ones", () => {
+  const v = F(-19, 16); // -1.1875
+  assert.ok(checkAnswer("-1.188", v));
+  assert.ok(checkAnswer("-1.19", v));
+  assert.ok(!checkAnswer("-1.18", v));
+  assert.ok(checkAnswer("2.4", F(12, 5)), "exact short decimals still count");
+});

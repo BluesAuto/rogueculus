@@ -427,3 +427,168 @@ Object.assign(verifiers, {
     return F(s);
   },
 });
+
+// ---------- Number theory ----------
+// Remainders by repeated subtraction/addition, gcd by checking every divisor,
+// powers with BigInt, inverses by trying every candidate.
+function remainder(a, m) {
+  while (a < 0) a += m;
+  while (a >= m) a -= m;
+  return a;
+}
+const divisorsOf = (n) => range(1, n).filter((d) => n % d === 0);
+const isPrime = (n) => n >= 2 && divisorsOf(n).length === 2;
+
+Object.assign(verifiers, {
+  "n.mod": (p) => {
+    if (p.form === "clock") { let h = p.start; for (let i = 0; i < p.h; i++) h = h === 23 ? 0 : h + 1; return F(h); }
+    if (p.form === "op") return F(remainder(p.op === "add" ? p.a + p.b : p.a * p.b, p.m));
+    return F(remainder(p.a, p.m));
+  },
+  "n.gcd": (p) => {
+    if (p.form === "lcm") { for (let x = Math.max(p.a, p.b); ; x++) if (x % p.a === 0 && x % p.b === 0) return F(x); }
+    return F(Math.max(...divisorsOf(p.a).filter((d) => p.b % d === 0)));
+  },
+  "n.divisors": (p) => {
+    if (p.form === "spf") return F(divisorsOf(p.n).find(isPrime));
+    if (p.form === "pi") return F(range(1, p.n).filter(isPrime).length);
+    return F(divisorsOf(p.n).length);
+  },
+  "n.powmod": (p) => F(BigInt(p.a) ** BigInt(p.k) % BigInt(p.m)),
+  "n.inverse": (p) => {
+    const hits = range(0, p.m - 1).filter((x) => remainder(p.a * x, p.m) === 1);
+    if (hits.length !== 1) throw new Error(`n.inverse: ${hits.length} inverses`);
+    return F(hits[0]);
+  },
+});
+
+// ---------- Graphs ----------
+// Counting by enumeration, paths by trying every simple path, and BFS/DFS
+// orders by the "sort neighbors by their position in the answer, rerun, compare"
+// test, which accepts any valid tie-breaking.
+const adjMatrix = (g) => {
+  const M = range(0, g.n - 1).map(() => new Array(g.n).fill(0));
+  for (const [a, b] of g.edges) { M[a][b] = 1; if (!g.directed) M[b][a] = 1; }
+  return M;
+};
+function unionFindCycles(n, edges) {
+  const parent = range(0, n - 1);
+  const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  let extra = 0;
+  for (const [a, b] of edges) { const ra = find(a), rb = find(b); if (ra === rb) extra++; else parent[ra] = rb; }
+  return extra;
+}
+function havelHakimiEdges(degs) {
+  const d = degs.map((x, i) => [x, i]);
+  let edges = 0;
+  for (;;) {
+    d.sort((x, y) => y[0] - x[0]);
+    if (d[0][0] === 0) return edges;
+    const [k] = d[0];
+    d[0][0] = 0;
+    for (let i = 1; i <= k; i++) { if (i >= d.length || d[i][0] === 0) throw new Error("not graphical"); d[i][0]--; edges++; }
+  }
+}
+function replay(g, order, algo) {
+  const pos = Object.fromEntries(order.map((v, i) => [v, i]));
+  const M = adjMatrix(g);
+  const nb = (u) => range(0, g.n - 1).filter((w) => M[u][w]).sort((x, y) => pos[x] - pos[y]);
+  const seen = new Set([order[0]]), out = [order[0]];
+  if (algo === "bfs") {
+    for (let i = 0; i < out.length; i++) for (const w of nb(out[i])) if (!seen.has(w)) { seen.add(w); out.push(w); }
+  } else {
+    const go = (u) => { for (const w of nb(u)) if (!seen.has(w)) { seen.add(w); out.push(w); go(w); } };
+    go(order[0]);
+  }
+  return out.join(",") === order.join(",");
+}
+
+Object.assign(verifiers, {
+  "g.count": (p) => {
+    const pairs = (n) => range(0, n - 1).flatMap((a) => range(0, n - 1).map((b) => [a, b])).filter(([a, b]) => a !== b);
+    if (p.form === "complete") return F(pairs(p.n).filter(([a, b]) => a < b).length);
+    if (p.form === "directed") return F(pairs(p.n).length);
+    if (p.form === "bipartite") return F(range(1, p.a).flatMap((x) => range(1, p.b).map((y) => [x, y])).length);
+    if (p.form === "tree") { const all = pairs(p.n).filter(([a, b]) => a < b); return F(all.length - unionFindCycles(p.n, all)); }
+    if (p.form === "degrees") return F(havelHakimiEdges(p.degs));
+    return F(unionFindCycles(p.g.n, p.g.edges));
+  },
+  "g.degree": (p) => {
+    const M = adjMatrix(p.g);
+    const out = (v) => M[v].reduce((s, x) => s + x, 0), inn = (v) => M.reduce((s, r) => s + r[v], 0);
+    if (p.form === "in") return F(inn(p.v));
+    if (p.form === "out" || p.form === "deg") return F(out(p.v));
+    return F(range(0, p.g.n - 1).filter((v) => out(v) % 2 === 1).length);
+  },
+  "g.path": (p) => {
+    const W = range(0, p.g.n - 1).map(() => new Array(p.g.n).fill(null));
+    for (const [a, b, w] of p.g.edges) W[a][b] = W[b][a] = p.form === "weighted" ? w : 1;
+    let best = Infinity;
+    const walk = (u, seen, cost) => {
+      if (u === p.t) { best = Math.min(best, cost); return; }
+      for (let w = 0; w < p.g.n; w++) if (W[u][w] != null && !seen.has(w)) walk(w, new Set([...seen, w]), cost + W[u][w]);
+    };
+    walk(p.s, new Set([p.s]), 0);
+    return F(best);
+  },
+  "g.bfs": (p) => {
+    const letters = "ABCDEFGH";
+    return onlyIndex(p.options.map((o) => {
+      const order = o.split(" ").map((c) => letters.indexOf(c));
+      return order[0] === p.start && new Set(order).size === p.g.n && replay(p.g, order, p.algo);
+    }), "g.bfs");
+  },
+  "g.adj": (p) => {
+    const n = p.M.length;
+    if (p.form === "edges") return F(range(0, n - 1).flatMap((a) => range(a + 1, n - 1).filter((b) => p.M[a][b])).length);
+    if (p.form === "common") return F(range(0, n - 1).filter((k) => p.M[p.i][k] && p.M[k][p.j]).length);
+    let count = 0;
+    const walk = (u, steps) => {
+      if (steps === p.len) { if (u === p.j) count++; return; }
+      for (let w = 0; w < n; w++) if (p.M[u][w]) walk(w, steps + 1);
+    };
+    walk(p.i, 0);
+    return F(count);
+  },
+});
+
+// ---------- Calculus for ML ----------
+// Derivatives by central finite differences (with Richardson extrapolation),
+// gradient descent by simulating the steps, then snapped to the nearest simple
+// fraction. None of this uses the derivative rules the generators rely on.
+function numDeriv(f, x) {
+  const D = (h) => (f(x + h) - f(x - h)) / (2 * h);
+  const h = 1e-3 * Math.max(1, Math.abs(x));
+  return (4 * D(h / 2) - D(h)) / 3;
+}
+function nearestFrac(v, maxDen = 2000) {
+  for (let d = 1; d <= maxDen; d++) {
+    const n = Math.round(v * d);
+    if (Math.abs(n / d - v) < 1e-6 * Math.max(1, Math.abs(v))) return new Frac(n, d);
+  }
+  throw new Error(`no simple fraction near ${v}`);
+}
+const fn1 = (js, v = "x") => new Function(v, `return ${js};`);
+
+Object.assign(verifiers, {
+  "d.power": (p) => nearestFrac(numDeriv(fn1(p.js), p.at)),
+  "d.rules": (p) => nearestFrac(numDeriv(fn1(p.js), p.at)),
+  "d.chain": (p) => {
+    if (p.form === "sigmoid") {
+      const s = p.s[0] / p.s[1], z = Math.log(s / (1 - s));
+      return nearestFrac(numDeriv((t) => 1 / (1 + Math.exp(-t)), z));
+    }
+    return nearestFrac(numDeriv(fn1(p.js), p.at));
+  },
+  "d.partial": (p) => {
+    const f = new Function(...p.vars, `return ${p.js};`);
+    const g = (t) => f(...p.vars.map((v) => (v === p.wrt ? t : p.at[v])));
+    return nearestFrac(numDeriv(g, p.at[p.wrt]));
+  },
+  "d.gd": (p) => {
+    const f = fn1(p.js, "w");
+    let w = p.w0;
+    for (let i = 0; i < p.steps; i++) w -= (p.lr[0] / p.lr[1]) * numDeriv(f, w);
+    return nearestFrac(w);
+  },
+});

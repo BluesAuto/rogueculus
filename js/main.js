@@ -2,6 +2,7 @@
 // All game rules live in game.js and mastery.js; this file only displays them.
 
 import * as G from "./game.js";
+import { graphSvg } from "./graphview.js";
 import * as M from "./mastery.js";
 import { ENEMIES, LEMMAS } from "./content.js";
 import { TOPICS, SKILL_BY_ID, TOPIC_BY_ID } from "./skills/index.js";
@@ -18,6 +19,8 @@ let shownAt = null; // when the current problem appeared (for the optional speed
 let armed = null; // button waiting for a second tap to confirm
 let exportText = "";
 let installPrompt = null;
+let notesOpen = false; // showing the current skill's page during a fight
+let notesReturn = "title"; // where the Notes library's Back button goes
 
 // ---------- helpers ----------
 
@@ -102,6 +105,10 @@ function portrait(enemyId) {
     triangle: `<polygon points="50,6 96,90 4,90" fill="${c}"/>`,
     ring: `<circle cx="50" cy="50" r="40" fill="none" stroke="${c}" stroke-width="16"/><circle cx="50" cy="50" r="24" fill="${c}" opacity="0.35"/>`,
     hex: `<polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="${c}"/>`,
+    graph: `<g stroke="${c}" stroke-width="6"><line x1="22" y1="26" x2="78" y2="26"/><line x1="22" y1="26" x2="50" y2="80"/><line x1="78" y1="26" x2="50" y2="80"/></g><circle cx="22" cy="26" r="16" fill="${c}"/><circle cx="78" cy="26" r="16" fill="${c}"/><circle cx="50" cy="66" r="30" fill="${c}"/>`,
+    slope: `<path d="M4,94 C16,94 18,30 50,22 C70,17 84,14 96,12 L96,96 L4,96 Z" fill="${c}"/>`,
+    horn: `<path d="M4,44 Q52,46 96,6 L96,94 Q52,54 4,56 Z" fill="${c}"/><ellipse cx="96" cy="50" rx="5" ry="44" fill="${c}" opacity="0.6"/>`,
+    hotel: `<rect x="16" y="8" width="68" height="88" rx="5" fill="${c}"/><g fill="#1b1a24" opacity="0.35"><rect x="26" y="16" width="10" height="10"/><rect x="45" y="16" width="10" height="10"/><rect x="64" y="16" width="10" height="10"/><rect x="26" y="74" width="10" height="10"/><rect x="64" y="74" width="10" height="10"/></g>`,
   }[e.shape];
   const eyes = e.shape === "eye"
     ? `<circle cx="50" cy="50" r="13" fill="#1b1a24"/><circle cx="54" cy="46" r="4" fill="#fff"/>`
@@ -117,11 +124,12 @@ function titleScreen() {
   <section class="title-screen grow stack">
     <h1>Rogueculus</h1>
     <p class="tagline">Descend the library. Defeat the Fallacies.</p>
-    <p class="muted small">Foundations · Sets & logic · Counting · Probability · Big-O · Linear algebra</p>
+    <p class="muted small">${TOPICS.map((t) => esc(t.name)).join(" · ")}</p>
     <p class="muted small">Runs: ${profile.runsCompleted} · Wins: ${profile.runsWon}</p>
     <div class="menu">
       ${hasRun ? `<button class="primary" data-act="continue">Continue run</button>` : ""}
       ${hasRun ? confirmButton("newrun", "New run (abandons current)", "Tap again to abandon and start over", "") : `<button class="primary" data-act="newrun">New run</button>`}
+      <button data-act="library">Notes</button>
       <button data-act="screen" data-to="stats">Mastery</button>
       <button data-act="screen" data-to="settings">Settings and backup</button>
       ${installPrompt ? `<button class="ghost" data-act="install">Install app</button>` : ""}
@@ -164,7 +172,7 @@ function mapScreen() {
     <p class="muted small center">Pick your next room. Glowing rooms are reachable.</p>
     <div class="map-wrap"><svg class="map" viewBox="0 0 ${W} ${H}">${edges}${nodes}</svg></div>
     <div class="legend"><span>⚔ Fallacy</span><span>☠ Elite</span><span>✚ Rest</span><span>❖ Cache</span><span>♛ Paradox</span></div>
-    <div class="row"><button class="ghost grow" data-act="screen" data-to="title">Menu</button>${confirmButton("abandon", "Abandon run", "Tap again to abandon")}</div>`;
+    <div class="row"><button class="ghost grow" data-act="screen" data-to="title">Menu</button><button class="ghost grow" data-act="library">Notes</button>${confirmButton("abandon", "Abandon run", "Tap again to abandon")}</div>`;
 }
 
 function enemyCard() {
@@ -182,19 +190,52 @@ function enemyCard() {
   ${f.turn === 0 && !f.feedback ? `<p class="taunt">“${esc(e.taunt)}”</p>` : ""}`;
 }
 
-function primerCard() {
-  const skill = SKILL_BY_ID[run.fight.problem.skillId];
+// The worked-example page for a skill: shown when you first meet it, in the
+// Notes library, and from the Notes button during a fight.
+function pageBody(skill) {
   const pr = skill.primer;
   return `
-  <div class="card primer stack">
-    <span class="label">New page · ${esc(TOPIC_BY_ID[skill.topic].name)}</span>
-    <h2>${esc(pr.title)}</h2>
     <p>${math(pr.problem)}</p>
     ${pr.code ? `<pre class="code">${esc(pr.code)}</pre>` : ""}
     <ol class="stack" style="margin:0;padding-left:20px">${pr.steps.map((s) => `<li>${math(s)}</li>`).join("")}</ol>
-    <p><strong>Answer:</strong> ${esc(pr.answer)}</p>
+    <p><strong>Answer:</strong> ${esc(pr.answer)}</p>`;
+}
+
+function primerCard() {
+  const skill = SKILL_BY_ID[run.fight.problem.skillId];
+  return `
+  <div class="card primer stack">
+    <span class="label">New page · ${esc(TOPIC_BY_ID[skill.topic].name)}</span>
+    <h2>${esc(skill.primer.title)}</h2>
+    ${pageBody(skill)}
     <button class="primary" data-act="primer">Got it. Show me one.</button>
   </div>`;
+}
+
+function notesCard() {
+  const skill = SKILL_BY_ID[run.fight.problem.skillId];
+  const cost = profile.settings.notesCost === true;
+  return `
+  <div class="card primer stack">
+    <span class="label">Notes · ${esc(TOPIC_BY_ID[skill.topic].name)}</span>
+    <h2>${esc(skill.primer.title)}</h2>
+    ${pageBody(skill)}
+    ${cost ? `<p class="small notes">This answer now counts as assisted: half damage, no mastery gain.</p>` : ""}
+    <button class="primary" data-act="closenotes">Back to the problem</button>
+  </div>`;
+}
+
+function notesScreen() {
+  const open = new Set(M.unlockedSkills(profile));
+  const sections = TOPICS.filter((t) => t.skills.some((sk) => open.has(sk.id))).map((t) => {
+    const items = t.skills.filter((sk) => open.has(sk.id)).map((sk) => `
+      <details class="note"><summary>${esc(sk.primer.title)}</summary><div class="stack">${pageBody(sk)}</div></details>`).join("");
+    return `<div class="card"><h3>${esc(t.name)}</h3>${items}</div>`;
+  }).join("");
+  return `
+  <div class="row"><h2 class="grow">Notes</h2><button class="ghost" data-act="closelibrary">Back</button></div>
+  <p class="small muted">Every page you've unlocked. Tap one to open it. New skills add pages here as they unlock.</p>
+  ${sections}`;
 }
 
 function tierDots(t) {
@@ -222,16 +263,17 @@ function problemCard() {
   const skill = SKILL_BY_ID[f.problem.skillId];
   const p = G.problemOf(f.problem);
   const meta = `<div class="meta"><span>${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span><span title="difficulty">${tierDots(f.problem.tier)}</span></div>`;
+  const notesBtn = `<button class="ghost notes-btn" data-act="notes">📖 Notes${f.problem.peeked ? " (opened)" : ""}</button>`;
   const reroll = G.canReroll(run) ? `<button class="ghost small" data-act="reroll">Change of Variables: reroll</button>` : "";
-  const code = p.code ? `<pre class="code">${esc(p.code)}</pre>` : "";
+  const code = (p.code ? `<pre class="code">${esc(p.code)}</pre>` : "") + (p.graph ? graphSvg(p.graph) : "");
   if (skill.kind === "choice") {
     return `
-    <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}</div>
-    <div class="input-zone"><div class="choices">${p.choices.map((c, i) => `<button data-act="choose" data-i="${i}">${math(c)}</button>`).join("")}</div>
+    <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}${notesBtn}</div>
+    <div class="input-zone"><div class="choices${p.choiceStyle ? ` ${p.choiceStyle}` : ""}">${p.choices.map((c, i) => `<button data-act="choose" data-i="${i}">${math(c)}</button>`).join("")}</div>
     ${reroll}</div>`;
   }
   return `
-  <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}</div>
+  <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}${notesBtn}</div>
   <div class="input-zone">
   <div class="answer-line ${typed ? "" : "empty"}">${typed ? `${esc(pretty(typed))}${skill.numbersOnly ? "" : preview(typed)}` : skill.numbersOnly ? "Type a number or fraction (no expressions here)" : "Number, fraction or expression"}</div>
   <div class="keypad">
@@ -262,6 +304,7 @@ function feedbackCard() {
   } else {
     lines.push(`<div class="verdict bad">Not quite.</div>`);
     lines.push(`<p>You answered ${yours}. The answer is ${math(answerTex)}.</p>`);
+    if (p.graph) lines.push(graphSvg(p.graph));
     lines.push(`<ol>${p.solution.map((s) => `<li>${math(s)}</li>`).join("")}</ol>`);
     lines.push(`<p class="muted small">${fb.taken ? `The Fallacy hits you for ${fb.taken}.` : "No damage taken."} This skill will come back soon with new numbers.</p>`);
   }
@@ -280,6 +323,7 @@ function fightScreen() {
   let body;
   if (f.showPrimer) body = primerCard();
   else if (f.feedback) body = feedbackCard();
+  else if (notesOpen) body = notesCard();
   else body = problemCard();
   return `${hud()}${enemyCard()}${body}`;
 }
@@ -348,6 +392,7 @@ function settingsScreen() {
   <div class="row"><h2 class="grow">Settings</h2><button class="ghost" data-act="back">Back</button></div>
   <div class="card stack">
     <label class="toggle"><span>Speed bonus<br><span class="small muted">+2 damage when you beat your own best time on a skill. No visible clock.</span></span><input type="checkbox" data-act="setting" data-key="speedBonus" ${profile.settings.speedBonus ? "checked" : ""}></label>
+    <label class="toggle"><span>Notes cost something<br><span class="small muted">If on, opening Notes mid-problem makes that answer "assisted": half damage and no mastery gain.</span></span><input type="checkbox" data-act="setting" data-key="notesCost" ${profile.settings.notesCost ? "checked" : ""}></label>
     <label class="toggle"><span>Vibration</span><input type="checkbox" data-act="setting" data-key="haptics" ${profile.settings.haptics ? "checked" : ""}></label>
   </div>
   <div class="card stack">
@@ -370,12 +415,13 @@ function settingsScreen() {
 let lastView = null;
 function viewKey() {
   const f = run?.fight;
-  return [screen, run?.phase, run?.at, f?.problem?.seed, f?.showPrimer, !!f?.feedback].join("|");
+  return [screen, run?.phase, run?.at, f?.problem?.seed, f?.showPrimer, !!f?.feedback, notesOpen].join("|");
 }
 
 function render() {
   let html;
   if (screen === "stats") html = statsScreen();
+  else if (screen === "notes") html = notesScreen();
   else if (screen === "settings") html = settingsScreen();
   else if (screen === "run" && run) {
     html = { map: mapScreen, fight: fightScreen, reward: rewardScreen, rest: restScreen, over: overScreen }[run.phase]();
@@ -418,6 +464,7 @@ function startNewRun() {
 function submit(input) {
   const elapsed = shownAt === null ? null : performance.now() - shownAt;
   const fb = G.submitAnswer(profile, run, input, elapsed);
+  notesOpen = false;
   typed = "";
   shownAt = null;
   persist();
@@ -455,6 +502,10 @@ const actions = {
   enter: (d) => { G.enterNode(profile, run, Number(d.id)); shownAt = null; },
   lemma: (d) => toast(`<strong>${esc(LEMMAS[d.id].name)}</strong>: ${esc(LEMMAS[d.id].text)}`),
   primer: () => { G.dismissPrimer(profile, run); shownAt = null; },
+  notes: () => { G.peek(run); notesOpen = true; },
+  closenotes: () => { notesOpen = false; },
+  library: () => { notesReturn = screen; screen = "notes"; },
+  closelibrary: () => { screen = notesReturn === "notes" ? "title" : notesReturn; },
   key: (d) => {
     const k = d.k;
     if (k === "⌫") typed = typed.slice(0, -1);
@@ -475,8 +526,8 @@ const actions = {
     return "skip";
   },
   choose: (d) => { submit(Number(d.i)); return "skip"; },
-  reroll: () => { G.reroll(profile, run); typed = ""; shownAt = null; },
-  next: () => { G.continueFight(profile, run); shownAt = null; },
+  reroll: () => { G.reroll(profile, run); typed = ""; shownAt = null; notesOpen = false; },
+  next: () => { G.continueFight(profile, run); shownAt = null; notesOpen = false; },
   reward: (d) => G.chooseReward(profile, run, Number(d.i)),
   rest: () => G.leaveRest(run),
   setting: (d, el) => { profile.settings[d.key] = el.checked; },
@@ -524,6 +575,7 @@ app.addEventListener("change", (e) => {
 document.addEventListener("keydown", (e) => {
   if (screen !== "run" || run?.phase !== "fight" || e.target.tagName === "TEXTAREA") return;
   const f = run.fight;
+  if (notesOpen) { if (e.key === "Enter" || e.key === "Escape") { notesOpen = false; render(); } return; }
   if (f.showPrimer || f.feedback) {
     if (e.key === "Enter") { (f.showPrimer ? actions.primer : actions.next)(); persist(); render(); }
     return;

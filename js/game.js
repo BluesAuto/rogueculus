@@ -100,7 +100,7 @@ function nextProblem(profile, run, rng, { exclude = null } = {}) {
   });
   run.retry = run.retry.filter((r) => r.id !== id);
   const st = M.skillState(profile, id);
-  f.problem = { skillId: id, tier: M.tierFor(st.box), seed: rng.int(0, 2 ** 31 - 1), startedAt: null };
+  f.problem = { skillId: id, tier: M.currentTier(profile, id), seed: rng.int(0, 2 ** 31 - 1), startedAt: null, peeked: false };
   f.showPrimer = !st.seenPrimer;
   f.feedback = null;
   run.lastSkill = id;
@@ -110,6 +110,12 @@ export function dismissPrimer(profile, run) {
   const f = run.fight;
   M.skillState(profile, f.problem.skillId).seenPrimer = true;
   f.showPrimer = false;
+}
+
+// Open Notes on the current problem. If the player's setting says peeking
+// costs something, the answer to this problem becomes "assisted".
+export function peek(run) {
+  if (run.phase === "fight" && run.fight.problem && !run.fight.feedback) run.fight.problem.peeked = true;
 }
 
 export function canReroll(run) {
@@ -140,10 +146,11 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
 
   const topicsBefore = unlockedTopics(profile);
   const skillsBefore = M.unlockedSkills(profile);
-  const st = M.recordAttempt(profile, skill.id, correct);
+  const assisted = !!f.problem.peeked && profile.settings.notesCost === true;
+  const st = M.recordAttempt(profile, skill.id, correct, { assisted });
   f.turn += 1;
 
-  const fb = { correct, input, dealt: 0, taken: 0, chargeTaken: 0, healed: 0, notes: [], unlocks: [] };
+  const fb = { correct, input, assisted, dealt: 0, taken: 0, chargeTaken: 0, healed: 0, notes: [], unlocks: [] };
 
   if (correct) {
     run.stats.correct += 1;
@@ -151,9 +158,10 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     if (has(run, "product") && f.streak > 0) { dmg += 2 * f.streak; fb.notes.push(`Rule of Product +${2 * f.streak}`); }
     if (has(run, "sum") && skill.topic === "counting") { dmg += 3; fb.notes.push("Rule of Sum +3"); }
     if (has(run, "modusponens") && skill.topic === "logic") { dmg += 3; fb.notes.push("Modus Ponens +3"); }
+    if (has(run, "euclid") && skill.topic === "numtheory") { dmg += 3; fb.notes.push("Euclid +3"); }
     if (has(run, "divide") && skill.kind === "choice") { dmg += 4; fb.notes.push("Divide and Conquer +4"); }
     if (run.llnBonus) { dmg += run.llnBonus; fb.notes.push(`Large Numbers +${run.llnBonus}`); }
-    if (profile.settings.speedBonus && elapsedMs != null) {
+    if (profile.settings.speedBonus && elapsedMs != null && !assisted) {
       if (st.bestMs != null && elapsedMs < st.bestMs) { dmg += 2; fb.notes.push("New personal best +2"); }
       st.bestMs = st.bestMs == null ? elapsedMs : Math.min(st.bestMs, elapsedMs);
     }
@@ -161,6 +169,8 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     if (f.bayesArmed) { dmg *= 3; f.bayesArmed = false; fb.notes.push("Bayes' Update ×3"); }
     f.correctCount = (f.correctCount ?? 0) + 1;
     if (has(run, "amortized") && f.correctCount % 3 === 0) { dmg *= 2; fb.notes.push("Amortized ×2"); }
+    if (has(run, "shortest") && f.correctCount === 1) { dmg *= 2; fb.notes.push("Shortest Path ×2"); }
+    if (assisted) { dmg = Math.ceil(dmg / 2); fb.notes.push("Used Notes: half damage, no mastery gain"); }
     if (has(run, "orthogonal") && skill.topic === "linalg" && !f.shielded) { f.shielded = true; fb.notes.push("Orthogonality: next charged hit cancelled"); }
     if (has(run, "lln") && skill.topic === "probability") run.llnBonus += 1;
     if (has(run, "memoize") && st.box > M.MASTERED_BOX) { // was mastered before this answer
@@ -180,6 +190,7 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     fb.taken = dmg;
     f.streak = 0;
     if (has(run, "bayes")) f.bayesArmed = true;
+    if (has(run, "descent") && f.atk > 2) { f.atk -= 1; fb.notes.push(`Gradient Descent: enemy attack now ${f.atk}`); }
     run.retry.push({ id: skill.id, wait: RETRY_GAP });
   }
 
