@@ -24,23 +24,33 @@ test("Leitner boxes move up once per run, drop on miss", () => {
 
 test("skills unlock one at a time, topics at 70% over 8 attempts", () => {
   const p = M.newProfile();
-  assert.deepEqual(M.unlockedSkills(p), ["c.range"]);
-  M.recordAttempt(p, "c.range", true);
-  M.recordAttempt(p, "c.range", true);
-  assert.deepEqual(M.unlockedSkills(p), ["c.range", "c.product"]);
-  assert.equal(M.isTopicUnlocked(p, "probability"), false);
-  for (let i = 0; i < 4; i++) M.recordAttempt(p, "c.product", true);
-  assert.equal(M.isTopicUnlocked(p, "probability"), false, "only 6 attempts");
-  M.recordAttempt(p, "c.product", false);
-  M.recordAttempt(p, "c.product", true);
+  assert.deepEqual(M.unlockedSkills(p), ["f.order"], "only Foundations starts open");
+  for (let i = 0; i < 8; i++) M.recordAttempt(p, "f.order", true);
+  assert.deepEqual(M.unlockedSkills(p).filter((id) => !id.startsWith("f.")), ["s.card", "b.log"], "then two tracks open");
+  M.recordAttempt(p, "s.card", true);
+  M.recordAttempt(p, "s.card", true);
+  assert.ok(M.unlockedSkills(p).includes("s.power"));
+  assert.equal(M.isTopicUnlocked(p, "counting"), false);
+  for (let i = 0; i < 4; i++) M.recordAttempt(p, "s.power", true);
+  assert.equal(M.isTopicUnlocked(p, "counting"), false, "only 6 attempts");
+  M.recordAttempt(p, "s.power", false);
+  M.recordAttempt(p, "s.power", true);
   // 8 attempts, 7 correct = 87.5%
-  assert.equal(M.isTopicUnlocked(p, "probability"), true);
-  assert.ok(M.unlockedSkills(p).includes("p.basic"));
+  assert.equal(M.isTopicUnlocked(p, "counting"), true);
+  assert.ok(M.unlockedSkills(p).includes("c.range"));
+  assert.equal(M.isTopicUnlocked(p, "probability"), false);
+});
+
+test("a topic you've practiced stays open even if its prerequisite isn't met", () => {
+  const p = M.newProfile();
+  M.recordAttempt(p, "c.range", true); // e.g. a save from before Sets & logic existed
+  assert.equal(M.isTopicUnlocked(p, "counting"), true);
+  assert.ok(M.unlockedSkills(p).includes("c.range"));
 });
 
 test("picker never repeats the last skill when it has a choice", () => {
   const p = M.newProfile();
-  for (const id of ["c.range", "c.product", "c.repeat"]) { M.recordAttempt(p, id, true); M.recordAttempt(p, id, true); }
+  for (const id of ["f.order", "f.frac", "f.exp"]) { M.recordAttempt(p, id, true); M.recordAttempt(p, id, true); }
   const rng = makeRng(5);
   let last = null;
   for (let i = 0; i < 200; i++) {
@@ -131,6 +141,7 @@ test("profile carries between runs and new topics unlock", () => {
   let profile = M.newProfile();
   for (let i = 0; i < 5; i++) profile = playRun(profile, 500 + i, 0.85, i, false).profile;
   assert.equal(profile.runsCompleted, 5);
-  assert.ok(M.isTopicUnlocked(profile, "probability"));
-  assert.ok(Object.keys(profile.skills).some((id) => id.startsWith("p.")));
+  assert.ok(M.isTopicUnlocked(profile, "logic"));
+  assert.ok(M.isTopicUnlocked(profile, "bigo"));
+  assert.ok(Object.keys(profile.skills).some((id) => id.startsWith("s.")));
 });

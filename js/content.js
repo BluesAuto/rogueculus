@@ -30,7 +30,52 @@ export const ENEMIES = {
     shape: "eye", color: "#b5a1d6", art: null,
     taunt: "The test is 99% accurate, so you're 99% doomed.",
   },
+  signerror: {
+    name: "The Sign Error", topic: "foundations", hp: 14, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "triangle", color: "#e76f51", art: null,
+    taunt: "Minus times minus is minus. Obviously.",
+  },
+  lefttoright: {
+    name: "The Left-to-Righter", topic: "foundations", hp: 14, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "square", color: "#f6bd60", art: null,
+    taunt: "2 + 3 × 4 = 20. Just read it left to right.",
+  },
+  converse: {
+    name: "The Converse Error", topic: "logic", hp: 14, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "triangle", color: "#e9c46a", art: null,
+    taunt: "If it rained, the grass is wet. The grass is wet. So it rained.",
+  },
+  doubleneg: {
+    name: "The Double Negative", topic: "logic", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "ring", color: "#7fc8a9", art: null,
+    taunt: "It's not untrue that I'm not unbeatable.",
+  },
+  optimizer: {
+    name: "The Premature Optimizer", topic: "bigo", hp: 15, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "hex", color: "#f4a261", art: null,
+    taunt: "I shaved 2 ms off an O(n³) loop. Ship it.",
+  },
+  constant: {
+    name: "The Constant Factor", topic: "bigo", hp: 16, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "square", color: "#a8dadc", art: null,
+    taunt: "1000n is slower than n² forever. Trust me.",
+  },
+  commuter: {
+    name: "The Commuter", topic: "linalg", hp: 15, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "twin", color: "#cdb4db", art: null,
+    taunt: "AB = BA. Everyone knows that.",
+  },
+  singular: {
+    name: "The Singular Matrix", topic: "linalg", hp: 16, atk: 5, charge: 5, chargeEvery: 3,
+    shape: "diamond", color: "#ef8354", art: null,
+    taunt: "Determinant zero? Just invert me anyway.",
+  },
   // Elites
+  overfitter: {
+    name: "The Overfitter", topic: null, hp: 26, atk: 7, charge: 6, chargeEvery: 3, elite: true,
+    shape: "eye", color: "#f28482", art: null,
+    taunt: "100% on the training set. What could go wrong?",
+  },
   hasty: {
     name: "The Hasty Generalizer", topic: null, hp: 26, atk: 7, charge: 6, chargeEvery: 3, elite: true,
     shape: "spikes", color: "#e07a5f", art: null,
@@ -42,11 +87,26 @@ export const ENEMIES = {
     shape: "crown", color: "#f2cc8f", art: null,
     taunt: "23 strangers in a room. A shared birthday? Surely not.",
   },
+  sorites: {
+    name: "The Sorites Paradox", topic: "foundations", hp: 42, atk: 7, charge: 6, chargeEvery: 3, boss: true,
+    shape: "spikes", color: "#d4a373", art: null,
+    taunt: "One grain isn't a heap. Add one more: still not a heap. So heaps don't exist.",
+  },
+  russell: {
+    name: "Russell's Paradox", topic: "logic", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "ring", color: "#e5989b", art: null,
+    taunt: "The set of all sets that don't contain themselves. Do I contain myself?",
+  },
+  zeno: {
+    name: "Zeno's Paradox", topic: "bigo", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "hex", color: "#90be6d", art: null,
+    taunt: "Halve the distance forever. You'll never reach me.",
+  },
 };
 
-export const NORMAL_ENEMIES = ["offbyone", "doublecount", "muddler", "gambler", "baserate"];
-export const ELITE_ENEMIES = ["hasty"];
-export const BOSSES = ["birthday"];
+export const NORMAL_ENEMIES = ["signerror", "lefttoright", "converse", "doubleneg", "offbyone", "doublecount", "muddler", "gambler", "baserate", "optimizer", "constant", "commuter", "singular"];
+export const ELITE_ENEMIES = ["hasty", "overfitter"];
+export const BOSSES = ["sorites", "birthday", "russell", "zeno"];
 
 // Lemmas: passive pages that bend combat around the math.
 // `requires(profile)` gates a Lemma behind mastery; most are open from the start.
@@ -78,6 +138,24 @@ export const LEMMAS = {
   independence: {
     name: "Independence",
     text: "No single enemy hit can deal more than 5 damage.",
+  },
+  modusponens: {
+    name: "Modus Ponens",
+    text: "Correct Sets & logic answers deal +3 damage.",
+  },
+  amortized: {
+    name: "Amortized Analysis",
+    text: "Every 3rd correct answer in a fight deals double damage.",
+  },
+  divide: {
+    name: "Divide and Conquer",
+    text: "Correct multiple-choice answers deal +4 damage.",
+  },
+  orthogonal: {
+    name: "Orthogonality",
+    text: "A correct linear algebra answer cancels the enemy's next charged hit.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("linalg"),
+    lockedHint: "Unlock the Linear algebra topic.",
   },
   lln: {
     name: "Law of Large Numbers",

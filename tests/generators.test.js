@@ -24,6 +24,7 @@ function assertTexRenders(text, where) {
 for (const skill of ALL_SKILLS) {
   test(`${skill.id}: primer renders`, () => {
     assertTexRenders(skill.primer.problem, `${skill.id} primer`);
+    assert.ok(verifiers[skill.id] || skill.id === "c.order", `${skill.id} has no brute-force verifier`);
     for (const s of skill.primer.steps) assertTexRenders(s, `${skill.id} primer step`);
   });
 
@@ -33,15 +34,19 @@ for (const skill of ALL_SKILLS) {
         const p = skill.gen(makeRng(seed * 7919 + tier), tier);
         const where = `${skill.id} t${tier} seed ${seed}`;
         assertTexRenders(p.prompt, where);
+        if (p.code) assert.ok(!/undefined|NaN/.test(p.code), `${where}: junk in code`);
         assert.ok(p.solution.length >= 1, `${where}: no solution steps`);
         for (const s of p.solution) assertTexRenders(s, where);
 
         if (skill.kind === "choice") {
           assert.equal(p.choices.length, 4, where);
           assert.equal(new Set(p.choices).size, 4, `${where}: duplicate options`);
-          assert.equal(p.params.optionTypes[p.correct], p.params.type, `${where}: wrong option marked correct`);
-          assert.equal(p.params.optionTypes.filter((t) => t === p.params.type).length, 1, where);
+          if (p.params.optionTypes) {
+            assert.equal(p.params.optionTypes[p.correct], p.params.type, `${where}: wrong option marked correct`);
+            assert.equal(p.params.optionTypes.filter((t) => t === p.params.type).length, 1, where);
+          }
           for (const c of p.choices) assertTexRenders(c, where);
+          if (verifiers[skill.id]) assert.equal(verifiers[skill.id](p.params), p.correct, `${where}: brute force picks a different option\n${p.prompt}`);
           continue;
         }
         const expected = verifiers[skill.id](p.params);

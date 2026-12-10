@@ -66,19 +66,104 @@ export function parseAnswer(text) {
   return null;
 }
 
+// Evaluate a typed expression exactly: + - * / ^ ! and parentheses, with
+// implicit multiplication ("2!3!" or "(1/2)(1/3)"). Returns a Frac, or null if
+// the text isn't a valid expression. Limits keep a typo like 99! from hanging.
+export function evaluateExpression(text) {
+  const s = text.replace(/\s+/g, "").replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/");
+  if (!s || s.length > 40) return null;
+  let i = 0;
+  const fail = () => { throw new Error("parse"); };
+  const peek = () => s[i];
+  const tooBig = (f) => f.n.toString().length > 300 || f.d.toString().length > 300;
+
+  function number() {
+    const m = s.slice(i).match(/^(\d+\.?\d*|\.\d+)/);
+    if (!m) fail();
+    i += m[0].length;
+    const [whole, frac = ""] = m[0].split(".");
+    return new Frac(BigInt((whole || "0") + frac), 10n ** BigInt(frac.length));
+  }
+  function primary() {
+    if (peek() === "(") { i++; const v = expr(); if (peek() !== ")") fail(); i++; return v; }
+    return number();
+  }
+  function postfix() {
+    let v = primary();
+    while (peek() === "!") {
+      i++;
+      if (!v.isInt() || v.n < 0n || v.n > 20n) fail();
+      v = F(factorial(v.n));
+    }
+    return v;
+  }
+  function power() {
+    const base = postfix();
+    if (peek() !== "^") return base;
+    i++;
+    const exp = unary();
+    if (!exp.isInt() || exp.n > 64n || exp.n < -64n) fail();
+    const k = Number(exp.n);
+    if (k < 0 && base.n === 0n) fail();
+    const v = k >= 0 ? base.pow(k) : F(1).div(base.pow(-k));
+    if (tooBig(v)) fail();
+    return v;
+  }
+  function unary() {
+    if (peek() === "-") { i++; return F(0).sub(unary()); }
+    if (peek() === "+") { i++; return unary(); }
+    return power();
+  }
+  function term() {
+    let v = unary();
+    for (;;) {
+      const c = peek();
+      if (c === "*") { i++; v = v.mul(unary()); }
+      else if (c === "/") { i++; const d = unary(); if (d.n === 0n) fail(); v = v.div(d); }
+      else if (c === "(" || (c !== undefined && /[\d.]/.test(c))) v = v.mul(unary()); // implicit ×
+      else return v;
+      if (tooBig(v)) fail();
+    }
+  }
+  function expr() {
+    let v = term();
+    while (peek() === "+" || peek() === "-") {
+      const op = s[i++];
+      v = op === "+" ? v.add(term()) : v.sub(term());
+    }
+    return v;
+  }
+  try {
+    const v = expr();
+    return i === s.length ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 // Is the typed text a correct answer for the exact value `expected`?
-// Fractions must be equal (any equivalent form). Decimals count if they match
-// the exact value rounded to the number of places typed, with at least 2 places
-// for non-terminating values (so 0.17 or 0.167 for 1/6, but not 0.2).
-export function checkAnswer(text, expected) {
+// - A plain fraction or integer must equal it exactly (any equivalent form).
+// - A plain decimal counts if it matches the exact value rounded to the number
+//   of places typed, with at least 2 places for non-terminating values
+//   (so 0.17 or 0.167 for 1/6, but not 0.2).
+// - Anything else is evaluated as an expression and must equal it exactly,
+//   unless it contains a decimal point, in which case 2-place rounding counts.
+//   Skills where the expression is the question pass allowExpr: false.
+export function checkAnswer(text, expected, { allowExpr = true } = {}) {
   const parsed = parseAnswer(text);
-  if (!parsed) return false;
-  if (!parsed.decimal) return parsed.value.eq(expected);
-  if (parsed.value.eq(expected)) return true;
-  const places = parsed.places;
-  if (places < 2) return false;
-  const scale = 10 ** places;
-  return Math.round(expected.toNumber() * scale) === Math.round(parsed.value.toNumber() * scale);
+  if (parsed) {
+    if (!parsed.decimal) return parsed.value.eq(expected);
+    if (parsed.value.eq(expected)) return true;
+    const places = parsed.places;
+    if (places < 2) return false;
+    const scale = 10 ** places;
+    return Math.round(expected.toNumber() * scale) === Math.round(parsed.value.toNumber() * scale);
+  }
+  if (!allowExpr) return false;
+  const v = evaluateExpression(text);
+  if (!v) return false;
+  if (v.eq(expected)) return true;
+  return text.includes(".") && Math.round(v.toNumber() * 100) === Math.round(expected.toNumber() * 100);
 }
 
 // Small integer helpers used by generators and tests.

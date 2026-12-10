@@ -71,6 +71,8 @@ export function topicAccuracy(profile, topicId) {
 export function isTopicUnlocked(profile, topicId) {
   const topic = TOPICS.find((t) => t.id === topicId);
   if (!topic.requires) return true;
+  // Already practiced: keep it open even if the unlock order changed later.
+  if (topic.skills.some((sk) => profile.skills[sk.id]?.attempts > 0)) return true;
   if (!isTopicUnlocked(profile, topic.requires)) return false;
   const acc = topicAccuracy(profile, topic.requires);
   return acc.attempts >= TOPIC_UNLOCK_MIN_ATTEMPTS && acc.accuracy >= TOPIC_UNLOCK_ACCURACY;

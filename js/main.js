@@ -7,6 +7,7 @@ import { ENEMIES, LEMMAS } from "./content.js";
 import { TOPICS, SKILL_BY_ID, TOPIC_BY_ID } from "./skills/index.js";
 import { reachable } from "./map.js";
 import * as S from "./save.js";
+import { evaluateExpression, parseAnswer } from "./frac.js";
 
 const app = document.getElementById("app");
 let profile = S.loadProfile();
@@ -45,9 +46,39 @@ function buzz(pattern) {
   if (profile.settings.haptics && navigator.vibrate) navigator.vibrate(pattern);
 }
 
+// Bars render at their previous width, then slide to the new one (see render()).
+const lastPct = {};
 function bar(cls, value, max, label) {
   const pct = Math.max(0, Math.min(100, (100 * value) / max));
-  return `<div class="bar ${cls}"><span style="width:${pct}%"></span><label>${esc(label)}</label></div>`;
+  const from = lastPct[cls] ?? pct;
+  lastPct[cls] = pct;
+  return `<div class="bar ${cls}"><span style="width:${from}%" data-pct="${pct}"></span><label>${esc(label)}</label></div>`;
+}
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// A number that floats up from an element: damage dealt, damage taken, healing.
+function floatText(selector, text, cls, delay = 0) {
+  if (reducedMotion()) return;
+  const el = app.querySelector(selector);
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  setTimeout(() => {
+    const f = document.createElement("div");
+    f.className = `float ${cls}`;
+    f.textContent = text;
+    f.style.left = `${r.left + r.width / 2}px`;
+    f.style.top = `${r.top + r.height / 3}px`;
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 1000);
+  }, delay);
+}
+
+function hurtFlash() {
+  const v = document.getElementById("vignette");
+  v.classList.remove("flash");
+  void v.offsetWidth;
+  v.classList.add("flash");
 }
 
 function confirmButton(id, label, armedLabel, cls = "danger") {
@@ -68,6 +99,9 @@ function portrait(enemyId) {
     eye: `<ellipse cx="50" cy="50" rx="44" ry="28" fill="${c}"/>`,
     spikes: `<polygon points="50,4 61,36 96,36 68,56 79,92 50,70 21,92 32,56 4,36 39,36" fill="${c}"/>`,
     crown: `<polygon points="8,86 8,28 30,50 50,14 70,50 92,28 92,86" fill="${c}"/>`,
+    triangle: `<polygon points="50,6 96,90 4,90" fill="${c}"/>`,
+    ring: `<circle cx="50" cy="50" r="40" fill="none" stroke="${c}" stroke-width="16"/><circle cx="50" cy="50" r="24" fill="${c}" opacity="0.35"/>`,
+    hex: `<polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="${c}"/>`,
   }[e.shape];
   const eyes = e.shape === "eye"
     ? `<circle cx="50" cy="50" r="13" fill="#1b1a24"/><circle cx="54" cy="46" r="4" fill="#fff"/>`
@@ -83,6 +117,7 @@ function titleScreen() {
   <section class="title-screen grow stack">
     <h1>Rogueculus</h1>
     <p class="tagline">Descend the library. Defeat the Fallacies.</p>
+    <p class="muted small">Foundations · Sets & logic · Counting · Probability · Big-O · Linear algebra</p>
     <p class="muted small">Runs: ${profile.runsCompleted} · Wins: ${profile.runsWon}</p>
     <div class="menu">
       ${hasRun ? `<button class="primary" data-act="continue">Continue run</button>` : ""}
@@ -137,7 +172,7 @@ function enemyCard() {
   const left = f.chargeEvery - (f.turn % f.chargeEvery);
   return `
   <div class="card enemy">
-    <div class="portrait" id="portrait">${portrait(f.enemyId)}</div>
+    <div class="portrait${f.outcome === "won" ? " defeated" : ""}" id="portrait">${portrait(f.enemyId)}</div>
     <div class="info">
       <h3>${esc(e.name)}</h3>
       ${bar("enemy", f.hp, f.maxHp, `${f.hp}/${f.maxHp}`)}
@@ -155,6 +190,7 @@ function primerCard() {
     <span class="label">New page · ${esc(TOPIC_BY_ID[skill.topic].name)}</span>
     <h2>${esc(pr.title)}</h2>
     <p>${math(pr.problem)}</p>
+    ${pr.code ? `<pre class="code">${esc(pr.code)}</pre>` : ""}
     <ol class="stack" style="margin:0;padding-left:20px">${pr.steps.map((s) => `<li>${math(s)}</li>`).join("")}</ol>
     <p><strong>Answer:</strong> ${esc(pr.answer)}</p>
     <button class="primary" data-act="primer">Got it. Show me one.</button>
@@ -165,25 +201,44 @@ function tierDots(t) {
   return "●".repeat(t) + "○".repeat(3 - t);
 }
 
+const KEYS = ["7", "8", "9", "/", "⌫", "4", "5", "6", "×", "(", "1", "2", "3", "−", ")", "0", ".", "^", "+", "!"];
+const KEY_LABEL = { "⌫": "delete", "/": "divide or fraction", "×": "times", "−": "minus", "^": "power", "!": "factorial" };
+const KEY_CHAR = { "×": "*", "−": "-" };
+const EXPR_ONLY = ["×", "(", ")", "^", "+", "!"];
+
+// Show * and - as × and − while typing.
+const pretty = (t) => t.replace(/\*/g, "×").replace(/-/g, "−");
+
+// If the input is an expression (not just a number), show what it evaluates to.
+function preview(t) {
+  if (/^-?(\d+(\/\d+)?|\d*\.\d+)$/.test(t)) return "";
+  const v = evaluateExpression(t);
+  if (!v) return "";
+  return `<span class="preview"> = ${v.isInt() ? v.toString() : window.katex.renderToString(v.tex())}</span>`;
+}
+
 function problemCard() {
   const f = run.fight;
   const skill = SKILL_BY_ID[f.problem.skillId];
   const p = G.problemOf(f.problem);
   const meta = `<div class="meta"><span>${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span><span title="difficulty">${tierDots(f.problem.tier)}</span></div>`;
   const reroll = G.canReroll(run) ? `<button class="ghost small" data-act="reroll">Change of Variables: reroll</button>` : "";
+  const code = p.code ? `<pre class="code">${esc(p.code)}</pre>` : "";
   if (skill.kind === "choice") {
     return `
-    <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div></div>
+    <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}</div>
     <div class="input-zone"><div class="choices">${p.choices.map((c, i) => `<button data-act="choose" data-i="${i}">${math(c)}</button>`).join("")}</div>
     ${reroll}</div>`;
   }
   return `
-  <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div></div>
+  <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}</div>
   <div class="input-zone">
-  <div class="answer-line ${typed ? "" : "empty"}">${typed ? esc(typed) : "Type a number, fraction or decimal"}</div>
+  <div class="answer-line ${typed ? "" : "empty"}">${typed ? `${esc(pretty(typed))}${skill.numbersOnly ? "" : preview(typed)}` : skill.numbersOnly ? "Type a number or fraction (no expressions here)" : "Number, fraction or expression"}</div>
   <div class="keypad">
-    ${["7", "8", "9", "⌫", "4", "5", "6", "/", "1", "2", "3", "−", "0", "."].map((k) =>
-      `<button data-act="key" data-k="${k}" aria-label="${k === "⌫" ? "delete" : k}">${k}</button>`).join("")}
+    ${KEYS.map((k) => {
+      const off = skill.numbersOnly && EXPR_ONLY.includes(k);
+      return `<button data-act="key" data-k="${k}" class="${/[0-9.]/.test(k) ? "" : "op"}" aria-label="${KEY_LABEL[k] ?? k}" ${off ? "disabled" : ""}>${k}</button>`;
+    }).join("")}
     <button class="primary submit" data-act="submit" ${typed ? "" : "disabled"}>Attack</button>
   </div>
   ${reroll}</div>`;
@@ -194,10 +249,15 @@ function feedbackCard() {
   const skill = SKILL_BY_ID[f.problem.skillId];
   const p = G.problemOf(f.problem);
   const answerTex = skill.kind === "choice" ? p.choices[p.correct] : `$${p.answer.tex()}$`;
-  const yours = skill.kind === "choice" ? p.choices[fb.input] : esc(fb.input);
+  let yours = skill.kind === "choice" ? p.choices[fb.input] : esc(pretty(fb.input));
+  if (skill.kind !== "choice") {
+    const v = evaluateExpression(fb.input);
+    if (v && !/^-?\d+$/.test(fb.input)) yours += ` (which is ${math(`$${v.tex()}$`)})`;
+  }
   const lines = [];
   if (fb.correct) {
-    lines.push(`<div class="verdict good">Correct. You deal ${fb.dealt}.</div>`);
+    lines.push(`<div class="verdict good"><span class="check">✓</span> Correct. You deal ${fb.dealt}.</div>`);
+    if (!/^-?\d+$/.test(String(fb.input)) && skill.kind !== "choice") lines.push(`<p class="small muted">You answered ${yours}.</p>`);
     if (fb.healed) lines.push(`<p class="notes">Memoize healed ${fb.healed} HP.</p>`);
   } else {
     lines.push(`<div class="verdict bad">Not quite.</div>`);
@@ -207,6 +267,7 @@ function feedbackCard() {
   }
   if (fb.notes.length) lines.push(`<p class="notes">${fb.notes.map(esc).join(" · ")}</p>`);
   if (fb.chargeTaken) lines.push(`<p>⚡ Charged attack: you take ${fb.chargeTaken}.</p>`);
+  if (fb.chargeBlocked) lines.push(`<p class="notes">⚡ Charged attack cancelled by Orthogonality.</p>`);
   for (const u of fb.unlocks) {
     lines.push(`<div class="card unlock small">${u.kind === "topic" ? `New topic unlocked: <strong>${esc(u.name)}</strong>` : `New skill unlocked: <strong>${esc(u.name)}</strong>`}</div>`);
   }
@@ -279,7 +340,7 @@ function statsScreen() {
   <div class="row"><h2 class="grow">Mastery</h2><button class="ghost" data-act="back">Back</button></div>
   <p class="small muted">Filled squares are your Leitner box (0 to 5). Right on the first try moves a skill up one box (once per run); a miss drops it to box 1. Higher boxes mean harder problems and longer gaps between reviews. 4+ counts as mastered.</p>
   ${sections}
-  <p class="small muted center">More topics coming in v1: sets and logic, Big-O, linear algebra.</p>`;
+  <p class="small muted center">Coming later: modular arithmetic, graphs, derivatives and gradients.</p>`;
 }
 
 function settingsScreen() {
@@ -306,6 +367,12 @@ function settingsScreen() {
 
 // ---------- render ----------
 
+let lastView = null;
+function viewKey() {
+  const f = run?.fight;
+  return [screen, run?.phase, run?.at, f?.problem?.seed, f?.showPrimer, !!f?.feedback].join("|");
+}
+
 function render() {
   let html;
   if (screen === "stats") html = statsScreen();
@@ -314,7 +381,12 @@ function render() {
     html = { map: mapScreen, fight: fightScreen, reward: rewardScreen, rest: restScreen, over: overScreen }[run.phase]();
   } else html = titleScreen();
   app.innerHTML = html;
-  app.className = screen === "title" ? "title" : "";
+  const view = viewKey();
+  app.className = view !== lastView ? "view-enter" : "";
+  lastView = view;
+  requestAnimationFrame(() => {
+    for (const span of app.querySelectorAll(".bar > span[data-pct]")) span.style.width = `${span.dataset.pct}%`;
+  });
   if (screen === "run" && run?.phase === "fight" && !run.fight.showPrimer && !run.fight.feedback && shownAt === null) {
     shownAt = performance.now();
   }
@@ -350,8 +422,20 @@ function submit(input) {
   shownAt = null;
   persist();
   render();
-  if (fb.correct) { buzz(15); flash("#portrait", "hit"); }
-  else { buzz([40, 60, 40]); flash(".feedback", "shake"); }
+  if (fb.correct) {
+    buzz(15);
+    flash("#portrait", "hit");
+    floatText("#portrait", `−${fb.dealt}`, "dmg");
+    if (fb.healed) floatText(".bar.hp", `+${fb.healed}`, "heal", 250);
+  } else {
+    buzz([40, 60, 40]);
+    flash(".feedback", "shake");
+    if (fb.taken) { floatText(".bar.hp", `−${fb.taken}`, "hurt"); hurtFlash(); }
+  }
+  if (fb.chargeTaken) {
+    setTimeout(() => { hurtFlash(); buzz(60); }, 450);
+    floatText(".bar.hp", `⚡−${fb.chargeTaken}`, "hurt", 450);
+  }
   for (const u of fb.unlocks) if (u.kind === "topic") toast(`New topic unlocked: ${esc(u.name)}`);
 }
 
@@ -374,12 +458,17 @@ const actions = {
   key: (d) => {
     const k = d.k;
     if (k === "⌫") typed = typed.slice(0, -1);
-    else if (typed.length < 12) typed += k === "−" ? "-" : k;
+    else if (typed.length < 30) typed += KEY_CHAR[k] ?? k;
   },
   submit: () => {
     if (!typed) return;
-    if (!/^-?(\d+(\/\d+)?|\d*\.\d+)$/.test(typed)) {
-      toast("Type a whole number, a fraction like 5/36, or a decimal like 0.25");
+    const numbersOnly = SKILL_BY_ID[run.fight.problem.skillId].numbersOnly;
+    if (numbersOnly && !parseAnswer(typed)) {
+      toast("This one wants a plain number or fraction, like 5/6.");
+      return "skip";
+    }
+    if (!evaluateExpression(typed)) {
+      toast("I can't read that. Check the parentheses, or try a number like 5/36.");
       return "skip";
     }
     submit(typed);
@@ -442,7 +531,8 @@ document.addEventListener("keydown", (e) => {
   const kind = SKILL_BY_ID[f.problem.skillId].kind;
   if (kind === "choice" && /^[1-4]$/.test(e.key)) { submit(Number(e.key) - 1); return; }
   if (kind !== "numeric") return;
-  if (/^[0-9./]$/.test(e.key)) actions.key({ k: e.key });
+  if (/^[0-9./()^!+]$/.test(e.key)) actions.key({ k: e.key });
+  else if (e.key === "*") actions.key({ k: "×" });
   else if (e.key === "-") actions.key({ k: "−" });
   else if (e.key === "Backspace") actions.key({ k: "⌫" });
   else if (e.key === "Enter") { actions.submit(); return; }

@@ -1,6 +1,6 @@
 # Rogueculus
 
-An offline math roguelite for CS students. You descend a crumbling library of proofs and defeat **Fallacies** (the Off-by-One, the Gambler, the Double-Count) by solving counting and probability problems. Solving a problem is your attack. Between fights you collect **Lemmas** that bend the rules.
+An offline math roguelite for CS students. You descend a crumbling library of proofs and defeat **Fallacies** (the Off-by-One, the Gambler, the Commuter) by solving problems across six topics: Foundations, Sets & logic, Counting, Probability, Big-O, and Linear algebra. Solving a problem is your attack. Between fights you collect **Lemmas** that bend the rules.
 
 The game drills fluency: problems you can do in your head in 10 to 30 seconds. A miss shows a worked solution, and a Leitner-box system brings weak skills back across runs. See [docs/DESIGN.md](docs/DESIGN.md) for the design and [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind it.
 
@@ -36,7 +36,8 @@ The tests check every problem generator's answer key against an independent brut
 | `js/game.js` | Run engine: map, combat, Lemmas, rewards. No DOM, so it's testable |
 | `js/content.js` | Fallacies, Paradoxes and Lemmas. Swap in your own art here |
 | `js/main.js` | The UI: renders state and handles taps |
-| `sw.js` | Service worker for offline play. Bump `VERSION` when you change files |
+| `sw.js` | Service worker for offline play |
+| `tools/update_precache.py` | Run after changing any game file: refreshes the offline file list and bumps the version |
 
 ## Credits
 

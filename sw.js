@@ -2,10 +2,11 @@
 // On install it downloads every file below into a cache on the phone; after
 // that, every request is answered from the cache first.
 //
-// When you change any file, bump VERSION so phones fetch the new files.
+// When you change any file, run `python tools/update_precache.py`: it rebuilds
+// this list and bumps VERSION so phones fetch the new files.
 // tests/offline.test.js fails if a game file is missing from this list.
 
-const VERSION = "v2";
+const VERSION = "v5";
 const CACHE = `rogueculus-${VERSION}`;
 
 const PRECACHE = [
@@ -25,8 +26,12 @@ const PRECACHE = [
   "js/mastery.js",
   "js/rng.js",
   "js/save.js",
+  "js/skills/bigo.js",
   "js/skills/counting.js",
+  "js/skills/foundations.js",
   "js/skills/index.js",
+  "js/skills/linalg.js",
+  "js/skills/logic.js",
   "js/skills/probability.js",
   "vendor/katex/fonts/KaTeX_AMS-Regular.woff2",
   "vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2",

@@ -11,10 +11,10 @@ import { SKILL_BY_ID, TOPICS } from "./skills/index.js";
 import { checkAnswer } from "./frac.js";
 import * as M from "./mastery.js";
 
-export const START_HP = 30;
+export const START_HP = 34;
 export const RETRY_GAP = 3; // a missed skill returns after 2 other problems
 export const BASE_DAMAGE = { 1: 6, 2: 8, 3: 10 };
-export const CHOICE_DAMAGE = 5;
+export const CHOICE_DAMAGE = 7;
 export const CHOICE_MISS_MULT = 1.5;
 
 const rngOf = (run) => makeRng(run.rngState);
@@ -58,7 +58,9 @@ export function enterNode(profile, run, nodeId) {
   } else if (node.type === "elite") {
     startFight(profile, run, rng, rng.pick(ELITE_ENEMIES), node.row);
   } else if (node.type === "boss") {
-    startFight(profile, run, rng, rng.pick(BOSSES), node.row);
+    const topics = unlockedTopics(profile);
+    const pool = BOSSES.filter((id) => topics.includes(ENEMIES[id].topic));
+    startFight(profile, run, rng, rng.pick(pool.length ? pool : BOSSES), node.row);
   } else if (node.type === "rest") {
     const heal = Math.ceil(run.maxHp * 0.4);
     const before = run.hp;
@@ -79,8 +81,8 @@ function startFight(profile, run, rng, enemyId, row) {
   run.fight = {
     enemyId, hp, maxHp: hp,
     atk: Math.round(e.atk * (1 + 0.05 * row)), charge: Math.round(e.charge * (1 + 0.1 * row)), chargeEvery: e.chargeEvery,
-    turn: 0, streak: 0, problem: null, showPrimer: false, feedback: null, outcome: null,
-    pigeonholeUsed: false, rerollUsed: false, bayesArmed: false,
+    turn: 0, streak: 0, correctCount: 0, problem: null, showPrimer: false, feedback: null, outcome: null,
+    pigeonholeUsed: false, rerollUsed: false, bayesArmed: false, shielded: false,
   };
   run.phase = "fight";
   nextProblem(profile, run, rng);
@@ -134,7 +136,7 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
   if (run.phase !== "fight" || f.feedback) throw new Error("no open problem");
   const skill = SKILL_BY_ID[f.problem.skillId];
   const p = problemOf(f.problem);
-  const correct = skill.kind === "choice" ? input === p.correct : checkAnswer(String(input), p.answer);
+  const correct = skill.kind === "choice" ? input === p.correct : checkAnswer(String(input), p.answer, { allowExpr: !skill.numbersOnly });
 
   const topicsBefore = unlockedTopics(profile);
   const skillsBefore = M.unlockedSkills(profile);
@@ -148,6 +150,8 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     let dmg = skill.kind === "choice" ? CHOICE_DAMAGE : BASE_DAMAGE[f.problem.tier];
     if (has(run, "product") && f.streak > 0) { dmg += 2 * f.streak; fb.notes.push(`Rule of Product +${2 * f.streak}`); }
     if (has(run, "sum") && skill.topic === "counting") { dmg += 3; fb.notes.push("Rule of Sum +3"); }
+    if (has(run, "modusponens") && skill.topic === "logic") { dmg += 3; fb.notes.push("Modus Ponens +3"); }
+    if (has(run, "divide") && skill.kind === "choice") { dmg += 4; fb.notes.push("Divide and Conquer +4"); }
     if (run.llnBonus) { dmg += run.llnBonus; fb.notes.push(`Large Numbers +${run.llnBonus}`); }
     if (profile.settings.speedBonus && elapsedMs != null) {
       if (st.bestMs != null && elapsedMs < st.bestMs) { dmg += 2; fb.notes.push("New personal best +2"); }
@@ -155,6 +159,9 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     }
     if (has(run, "complement") && run.hp < run.maxHp / 2) { dmg = Math.round(dmg * 1.5); fb.notes.push("Complement ×1.5"); }
     if (f.bayesArmed) { dmg *= 3; f.bayesArmed = false; fb.notes.push("Bayes' Update ×3"); }
+    f.correctCount = (f.correctCount ?? 0) + 1;
+    if (has(run, "amortized") && f.correctCount % 3 === 0) { dmg *= 2; fb.notes.push("Amortized ×2"); }
+    if (has(run, "orthogonal") && skill.topic === "linalg" && !f.shielded) { f.shielded = true; fb.notes.push("Orthogonality: next charged hit cancelled"); }
     if (has(run, "lln") && skill.topic === "probability") run.llnBonus += 1;
     if (has(run, "memoize") && st.box > M.MASTERED_BOX) { // was mastered before this answer
       const before = run.hp;
@@ -177,9 +184,14 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
   }
 
   if (f.hp > 0 && run.hp > 0 && f.turn % f.chargeEvery === 0) {
-    const dmg = capHit(run, f.charge);
-    run.hp = Math.max(0, run.hp - dmg);
-    fb.chargeTaken = dmg;
+    if (f.shielded) {
+      f.shielded = false;
+      fb.chargeBlocked = true;
+    } else {
+      const dmg = capHit(run, f.charge);
+      run.hp = Math.max(0, run.hp - dmg);
+      fb.chargeTaken = dmg;
+    }
   }
 
   for (const t of unlockedTopics(profile)) {
