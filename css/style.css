@@ -303,3 +303,33 @@ svg.lesson .fx-draw :is(polygon, circle, rect, text) { animation: lfade 0.4s eas
 @media (prefers-reduced-motion: reduce) {
   svg.lesson .fx-draw :is(line, path, polyline) { stroke-dasharray: none; stroke-dashoffset: 0; }
 }
+
+/* Update 6: Sure or Guess, broken proofs, mistake bosses */
+.calls { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.calls button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; font-size: 19px; font-weight: 700; padding: 6px 4px; }
+.calls button span { font-size: 11px; font-weight: 400; opacity: 0.8; }
+.calls .guess { background: #2a2840; color: var(--blue); border-color: var(--line); }
+.keypad .submit { display: block; }
+.choices button.picked { border-color: var(--gold); background: #3a3550; box-shadow: 0 0 0 2px var(--gold) inset; }
+.studied { font-size: 14px; color: var(--red); margin: 0; }
+.charge { color: var(--gold); font-weight: 600; }
+.sure-wrong { color: var(--red); font-size: 15px; }
+.parry { display: flex; flex-direction: column; gap: 10px; border-color: var(--gold); }
+.parry .meta { font-size: 13px; color: var(--gold); }
+.parry .prompt { font-size: 17px; }
+.parry .verdict { font-family: var(--serif); font-size: 22px; }
+.parry .verdict.good { color: var(--green); }
+.parry .verdict.bad { color: var(--red); }
+.proof-steps { display: flex; flex-direction: column; gap: 8px; }
+.proof-step { display: flex; gap: 10px; align-items: baseline; text-align: left; font-size: 16px; line-height: 1.45; padding: 10px 12px; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); flex-wrap: wrap; }
+.proof-step .num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); color: var(--gold); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.proof-step > span:nth-child(2) { flex: 1; min-width: 0; }
+.proof-step.bad { border-color: var(--red); background: #3b2630; }
+.proof-step.missed { border-style: dashed; }
+.proof-step.after { opacity: 0.6; }
+.proof-step .tag { flex-basis: 100%; font-size: 12px; color: var(--red); padding-left: 32px; }
+.proof-step.missed .tag { color: var(--muted); }
+.fixed-list p { margin: 4px 0; }
+.fixed-list span { display: inline-block; margin: 2px 6px; }
+.fixed-list .fixed { color: var(--green); }
+.fixed-list .unfixed { color: var(--muted); }

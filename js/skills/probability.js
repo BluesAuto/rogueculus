@@ -10,11 +10,11 @@ const CARDS = {
   blackking: ["a black king", 2], low: ["a 2, 3 or 4", 12], notheart: ["not a heart", 39],
 };
 // Facts about one die roll, named so the tests can check each one separately.
-const DIE_FACTS = {
+export const DIE_FACTS = {
   even: "even", odd: "odd", prime: "prime", gt2: "greater than 2", gt3: "greater than 3", gt4: "greater than 4",
   le2: "at most 2", le3: "at most 3", le4: "at most 4", le5: "at most 5",
 };
-const dieFact = (key, x) => key === "even" ? x % 2 === 0 : key === "odd" ? x % 2 === 1 : key === "prime" ? [2, 3, 5].includes(x)
+export const dieFact = (key, x) => key === "even" ? x % 2 === 0 : key === "odd" ? x % 2 === 1 : key === "prime" ? [2, 3, 5].includes(x)
   : key.startsWith("gt") ? x > Number(key.slice(2)) : x <= Number(key.slice(2));
 const family = (key) => key.replace(/\d/g, "").replace("odd", "even");
 

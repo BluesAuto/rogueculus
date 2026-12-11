@@ -26,6 +26,8 @@ let notesReturn = "title"; // where the Notes library's Back button goes
 let notesFrom = "problem"; // "problem" (peeked mid-question) or "feedback" (after a miss)
 let libOpen = null; // which page is expanded in the Notes library
 const lessonAt = {}; // skill id -> which worked-example step the lesson is showing
+let picked = null; // { seed, i }: the option tapped on a choice problem, waiting for Sure or Guess
+const confidenceOn = () => profile.settings.confidence !== false;
 
 // ---------- helpers ----------
 
@@ -213,7 +215,8 @@ function enemyCard() {
       <span class="intent">⚡ Charged hit (${f.charge}) in ${left} answer${left === 1 ? "" : "s"} · a miss hits for ${f.atk}</span>
     </div>
   </div>
-  ${f.turn === 0 && !f.feedback ? `<p class="taunt">“${esc(e.taunt)}”</p>` : ""}`;
+  ${f.turn === 0 && !f.feedback ? `<p class="taunt">“${esc(e.taunt)}”</p>` : ""}
+  ${f.turn === 0 && !f.feedback && f.studied?.length ? `<p class="studied">It has studied your mistakes: ${f.studied.map((id) => esc(SKILL_BY_ID[id].name)).join(", ")}.</p>` : ""}`;
 }
 
 // The worked-example page for a skill: shown when you first meet it, in the
@@ -303,11 +306,17 @@ function problemCard() {
   const notesBtn = `<button class="ghost notes-btn" data-act="notes">📖 Notes${f.problem.peeked ? " (opened)" : ""}</button>`;
   const reroll = G.canReroll(run) ? `<button class="ghost small" data-act="reroll">Change of Variables: reroll</button>` : "";
   const code = (p.code ? `<pre class="code">${esc(p.code)}</pre>` : "") + (p.graph ? graphSvg(p.graph) : "");
+  const conf = confidenceOn();
   if (skill.kind === "choice") {
+    const sel = picked?.seed === f.problem.seed ? picked.i : null;
+    const opts = p.choices.map((c, i) => conf
+      ? `<button class="${sel === i ? "picked" : ""}" data-act="pick" data-i="${i}" aria-pressed="${sel === i}">${math(c)}</button>`
+      : `<button data-act="choose" data-i="${i}">${math(c)}</button>`).join("");
+    const calls = conf ? callButtons("choose", sel === null, sel ?? "") : "";
     return `
     <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}${notesBtn}</div>
-    <div class="input-zone"><div class="choices${p.choiceStyle ? ` ${p.choiceStyle}` : ""}">${p.choices.map((c, i) => `<button data-act="choose" data-i="${i}">${math(c)}</button>`).join("")}</div>
-    ${reroll}</div>`;
+    <div class="input-zone"><div class="choices${p.choiceStyle ? ` ${p.choiceStyle}` : ""}">${opts}</div>
+    ${calls}${reroll}</div>`;
   }
   return `
   <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}${notesBtn}</div>
@@ -318,9 +327,18 @@ function problemCard() {
       const off = skill.numbersOnly && EXPR_ONLY.includes(k);
       return `<button data-act="key" data-k="${k}" class="${/[0-9.]/.test(k) ? "" : "op"}" aria-label="${KEY_LABEL[k] ?? k}" ${off ? "disabled" : ""}>${k}</button>`;
     }).join("")}
-    <button class="primary submit" data-act="submit" ${typed ? "" : "disabled"}>Attack</button>
+    ${conf ? `<div class="submit">${callButtons("submit", !typed)}</div>` : `<button class="primary submit" data-act="submit" ${typed ? "" : "disabled"}>Attack</button>`}
   </div>
   ${reroll}</div>`;
+}
+
+// Sure or Guess: the two ways to commit an answer when the setting is on.
+function callButtons(act, disabled, i = "") {
+  const off = disabled ? "disabled" : "";
+  return `<div class="calls">
+    <button class="guess" data-act="${act}" data-call="guess" data-i="${i}" ${off}>Guess<span>no risk, no mastery gain</span></button>
+    <button class="primary" data-act="${act}" data-call="sure" data-i="${i}" ${off}>Sure<span>+${G.SURE_BONUS} damage, +${G.SURE_PENALTY} if wrong</span></button>
+  </div>`;
 }
 
 function feedbackCard() {
@@ -342,23 +360,59 @@ function feedbackCard() {
     lines.push(`<p>You answered ${yours}. The answer is ${math(answerTex)}.</p>`);
     if (p.graph) lines.push(graphSvg(p.graph));
     lines.push(`<ol>${p.solution.map((s) => `<li>${math(s)}</li>`).join("")}</ol>`);
-    if (LESSONS[skill.id]) lines.push(`<button class="ghost" data-act="lesson">▶ Watch the worked example</button>`);
-    lines.push(`<p class="muted small">${fb.taken ? `The Fallacy hits you for ${fb.taken}.` : "No damage taken."} This skill will come back soon with new numbers.</p>`);
+    if (fb.sureWrong) lines.push(`<p class="sure-wrong">You were sure, so the hit lands ${G.SURE_PENALTY} harder. A confident mistake is the one worth fixing: this skill comes back after just one other problem.</p>`);
+    if (LESSONS[skill.id]) lines.push(`<button class="${fb.sureWrong ? "primary" : "ghost"}" data-act="lesson">▶ Watch the worked example</button>`);
+    lines.push(`<p class="muted small">${fb.taken ? `The Fallacy hits you for ${fb.taken}.` : "No damage taken."}${fb.sureWrong ? "" : " This skill will come back soon with new numbers."}</p>`);
   }
   if (fb.notes.length) lines.push(`<p class="notes">${fb.notes.map(esc).join(" · ")}</p>`);
   if (fb.chargeTaken) lines.push(`<p>⚡ Charged attack: you take ${fb.chargeTaken}.</p>`);
   if (fb.chargeBlocked) lines.push(`<p class="notes">⚡ Charged attack cancelled by Orthogonality.</p>`);
+  if (fb.parryPending) lines.push(`<p class="charge">⚡ The Fallacy charges with a proof. Find its first wrong step to parry the ${f.parry.charge}-damage hit.</p>`);
   for (const u of fb.unlocks) {
     lines.push(`<div class="card unlock small">${u.kind === "topic" ? `New topic unlocked: <strong>${esc(u.name)}</strong>` : `New skill unlocked: <strong>${esc(u.name)}</strong>`}</div>`);
   }
-  const label = f.outcome === "lost" ? "Fall in the stacks" : f.outcome === "won" ? (ENEMIES[f.enemyId].boss ? "Claim victory" : "Victory: choose a reward") : "Next problem";
-  return `<div class="card feedback">${lines.join("")}<button class="primary" data-act="next">${label}</button></div>`;
+  const label = fb.parryPending ? "Face the proof" : nextLabel(f);
+  const quiet = fb.sureWrong && LESSONS[skill.id] && !fb.parryPending;
+  return `<div class="card feedback">${lines.join("")}<button class="${quiet ? "" : "primary"}" data-act="next">${label}</button></div>`;
+}
+
+function nextLabel(f) {
+  return f.outcome === "lost" ? "Fall in the stacks" : f.outcome === "won" ? (ENEMIES[f.enemyId].boss ? "Claim victory" : "Victory: choose a reward") : "Next problem";
+}
+
+// A broken proof: the Fallacy's flawed solution. Tap the first wrong step.
+function parryCard() {
+  const f = run.fight, par = f.parry;
+  const pr = G.proofOf(par);
+  const skill = SKILL_BY_ID[par.skillId];
+  const done = par.chosen != null;
+  const code = (pr.problem.code ? `<pre class="code">${esc(pr.problem.code)}</pre>` : "") + (pr.problem.graph ? graphSvg(pr.problem.graph) : "");
+  const steps = pr.steps.map((st, i) => {
+    const body = `<span class="num">${i + 1}</span><span>${math(st)}</span>`;
+    if (!done) return `<button class="proof-step" data-act="parry" data-i="${i}">${body}</button>`;
+    const cls = i === pr.bad ? "bad" : i === par.chosen ? "missed" : i > pr.bad ? "after" : "";
+    return `<div class="proof-step ${cls}">${body}${i === pr.bad ? `<span class="tag">first wrong step</span>` : i === par.chosen ? `<span class="tag">your pick</span>` : ""}</div>`;
+  }).join("");
+  const result = !done ? "" : `
+    <div class="verdict ${par.caught ? "good" : "bad"}">${par.caught ? `Parried. You counter for ${par.dealt}.` : `The proof gets through. You take ${par.taken}.`}</div>
+    <p><strong>Step ${pr.bad + 1}</strong> is where it breaks. ${math(pr.why)}</p>
+    <p>The true answer is ${math(`$${pr.problem.answer.tex()}$`)}, not ${math(`$${pr.claimed.tex()}$`)}.</p>
+    <button class="primary" data-act="next">${nextLabel(f)}</button>`;
+  return `
+  <div class="card parry">
+    <div class="meta"><span>⚡ Broken proof · ${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span></div>
+    <div class="prompt">${math(pr.problem.prompt)}</div>${code}
+    ${done ? "" : `<p class="small muted">The Fallacy's solution says the answer is ${math(`$${pr.claimed.tex()}$`)}. Tap the first step that's wrong.</p>`}
+    <div class="proof-steps">${steps}</div>
+    ${result}
+  </div>`;
 }
 
 function fightScreen() {
   const f = run.fight;
   let body;
-  if (f.showPrimer) body = primerCard();
+  if (f.parry?.active) body = parryCard();
+  else if (f.showPrimer) body = primerCard();
   else if (notesOpen) body = notesCard();
   else if (f.feedback) body = feedbackCard();
   else body = problemCard();
@@ -394,6 +448,7 @@ function overScreen() {
     <h2>${r.won ? (r.floors > 1 ? `All ${r.floors} Paradoxes unravel.` : "The Paradox unravels.") : "You fall in the stacks."}</h2>
     <p>${r.floors > 1 ? (r.won ? "Long run won." : `Long run lost on floor ${r.floor} of ${r.floors}.`) : r.won ? "Run won." : "Run lost."} ${r.correct} of ${total} answered correctly (${pct}%) in ${mins}m ${secs}s.</p>
     ${r.lemmas.length ? `<p class="muted small">Pages: ${r.lemmas.map((id) => esc(LEMMAS[id].name)).join(", ")}</p>` : ""}
+    ${r.missed?.length ? `<div class="fixed-list"><p>Mistakes fixed this run: <strong>${r.fixed.length} of ${r.missed.length}</strong></p><p class="small">${r.missed.map((id) => `<span class="${r.fixed.includes(id) ? "fixed" : "unfixed"}">${r.fixed.includes(id) ? "✓" : "○"} ${esc(SKILL_BY_ID[id].name)}</span>`).join(" ")}</p></div>` : ""}
     <p class="muted small">Your mastery is saved. Skills you missed will come up more next run.</p>
     <button class="primary" data-act="newrun">New run</button>
     <button data-act="newlong">Long run: ${G.LONG_FLOORS} floors</button>
@@ -425,9 +480,22 @@ function statsScreen() {
   }).join("");
   return `
   <div class="row"><h2 class="grow">Mastery</h2><button class="ghost" data-act="back">Back</button></div>
+  ${insightCard()}
   <p class="small muted">Filled squares are your Leitner box (0 to 5). Right on the first try moves a skill up one box (once per run); a miss drops it to box 1. Higher boxes mean harder problems and longer gaps between reviews. 4+ counts as mastered.</p>
   ${sections}
   <p class="small muted center">Coming later: modular arithmetic, graphs, derivatives and gradients.</p>`;
+}
+
+// Calibration (Sure vs Guess) and broken proofs, on the Mastery screen.
+function insightCard() {
+  const cal = profile.calibration, pf = profile.proofs;
+  const pct = ([n, right]) => Math.round((100 * right) / n);
+  const lines = [];
+  if (cal?.sure[0]) lines.push(`When you said Sure you were right <strong>${pct(cal.sure)}%</strong> (${cal.sure[0]} answer${cal.sure[0] === 1 ? "" : "s"}).`);
+  if (cal?.guess[0]) lines.push(`When you guessed you were right ${pct(cal.guess)}% (${cal.guess[0]}).`);
+  if (cal?.sure[0] >= 10) lines.push(cal.sure[1] / cal.sure[0] >= 0.8 ? "Your Sure means something. Keep it that way." : "Below 80% on Sure: you may be overconfident. Guess when you're unsure; the misses you were sure about are the best ones to learn from.");
+  if (pf?.seen) lines.push(`Broken proofs parried: ${pf.caught} of ${pf.seen}.`);
+  return lines.length ? `<div class="card stack small">${lines.map((l) => `<p>${l}</p>`).join("")}</div>` : "";
 }
 
 function settingsScreen() {
@@ -435,6 +503,7 @@ function settingsScreen() {
   <div class="row"><h2 class="grow">Settings</h2><button class="ghost" data-act="back">Back</button></div>
   <div class="card stack">
     <label class="toggle"><span>Speed bonus<br><span class="small muted">+2 damage when you beat your own best time on a skill. No visible clock.</span></span><input type="checkbox" data-act="setting" data-key="speedBonus" ${profile.settings.speedBonus ? "checked" : ""}></label>
+    <label class="toggle"><span>Sure or Guess<br><span class="small muted">Say how confident you are with each answer. Sure: +${G.SURE_BONUS} damage when right, +${G.SURE_PENALTY} taken when wrong. Guess: no risk, but a lucky guess doesn't raise mastery.</span></span><input type="checkbox" data-act="setting" data-key="confidence" ${confidenceOn() ? "checked" : ""}></label>
     <label class="toggle"><span>Notes cost something<br><span class="small muted">If on, opening Notes mid-problem makes that answer "assisted": half damage and no mastery gain.</span></span><input type="checkbox" data-act="setting" data-key="notesCost" ${profile.settings.notesCost ? "checked" : ""}></label>
     <label class="toggle"><span>Vibration</span><input type="checkbox" data-act="setting" data-key="haptics" ${profile.settings.haptics ? "checked" : ""}></label>
   </div>
@@ -458,7 +527,7 @@ function settingsScreen() {
 let lastView = null;
 function viewKey() {
   const f = run?.fight;
-  return [screen, run?.phase, run?.at, f?.problem?.seed, f?.showPrimer, !!f?.feedback, notesOpen].join("|");
+  return [screen, run?.phase, run?.at, f?.problem?.seed, f?.showPrimer, !!f?.feedback, notesOpen, !!f?.parry?.active].join("|");
 }
 
 function render() {
@@ -476,7 +545,7 @@ function render() {
   requestAnimationFrame(() => {
     for (const span of app.querySelectorAll(".bar > span[data-pct]")) span.style.width = `${span.dataset.pct}%`;
   });
-  if (screen === "run" && run?.phase === "fight" && !run.fight.showPrimer && !run.fight.feedback && shownAt === null) {
+  if (screen === "run" && run?.phase === "fight" && !run.fight.showPrimer && !run.fight.feedback && !run.fight.parry && shownAt === null) {
     shownAt = performance.now();
   }
   if (screen === "run" && run?.phase === "map") {
@@ -504,10 +573,11 @@ function startNewRun(mode = "short") {
   S.requestPersistence();
 }
 
-function submit(input) {
+function submit(input, call = "sure") {
   const elapsed = shownAt === null ? null : performance.now() - shownAt;
-  const fb = G.submitAnswer(profile, run, input, elapsed);
+  const fb = G.submitAnswer(profile, run, input, elapsed, { confidence: confidenceOn() ? call : null });
   notesOpen = false;
+  picked = null;
   typed = "";
   shownAt = null;
   persist();
@@ -527,6 +597,21 @@ function submit(input) {
     floatText(".bar.hp", `⚡−${fb.chargeTaken}`, "hurt", 450);
   }
   for (const u of fb.unlocks) if (u.kind === "topic") toast(`New topic unlocked: ${esc(u.name)}`);
+}
+
+function parry(i) {
+  const par = G.answerParry(profile, run, i);
+  persist();
+  render();
+  if (par.caught) {
+    buzz(15);
+    flash("#portrait", "hit");
+    floatText("#portrait", `−${par.dealt}`, "dmg");
+  } else {
+    buzz([40, 60, 40]);
+    hurtFlash();
+    floatText(".bar.hp", `⚡−${par.taken}`, "hurt");
+  }
 }
 
 const actions = {
@@ -559,7 +644,7 @@ const actions = {
     if (k === "⌫") typed = typed.slice(0, -1);
     else if (typed.length < 30) typed += KEY_CHAR[k] ?? k;
   },
-  submit: () => {
+  submit: (d) => {
     if (!typed) return;
     const numbersOnly = SKILL_BY_ID[run.fight.problem.skillId].numbersOnly;
     if (numbersOnly && !parseAnswer(typed)) {
@@ -570,10 +655,12 @@ const actions = {
       toast("I can't read that. Check the parentheses, or try a number like 5/36.");
       return "skip";
     }
-    submit(typed);
+    submit(typed, d?.call);
     return "skip";
   },
-  choose: (d) => { submit(Number(d.i)); return "skip"; },
+  choose: (d) => { if (d.i === "") return "skip"; submit(Number(d.i), d.call); return "skip"; },
+  pick: (d) => { picked = { seed: run.fight.problem.seed, i: Number(d.i) }; },
+  parry: (d) => { parry(Number(d.i)); return "skip"; },
   reroll: () => { G.reroll(profile, run); typed = ""; shownAt = null; notesOpen = false; },
   next: () => { G.continueFight(profile, run); shownAt = null; notesOpen = false; },
   reward: (d) => G.chooseReward(profile, run, Number(d.i)),
@@ -624,18 +711,29 @@ document.addEventListener("keydown", (e) => {
   if (screen !== "run" || run?.phase !== "fight" || e.target.tagName === "TEXTAREA") return;
   const f = run.fight;
   if (notesOpen) { if (e.key === "Enter" || e.key === "Escape") { notesOpen = false; render(); } return; }
+  if (f.parry?.active) {
+    if (f.parry.chosen == null && /^[1-9]$/.test(e.key) && Number(e.key) <= G.proofOf(f.parry).steps.length) parry(Number(e.key) - 1);
+    else if (f.parry.chosen != null && e.key === "Enter") { actions.next(); persist(); render(); }
+    return;
+  }
   if (f.showPrimer || f.feedback) {
     if (e.key === "Enter") { (f.showPrimer ? actions.primer : actions.next)(); persist(); render(); }
     return;
   }
   const kind = SKILL_BY_ID[f.problem.skillId].kind;
+  if (kind === "choice" && confidenceOn()) {
+    if (/^[1-4]$/.test(e.key)) { actions.pick({ i: e.key - 1 }); render(); }
+    else if (picked?.seed === f.problem.seed && (e.key === "Enter" || e.key === "g")) submit(picked.i, e.key === "g" ? "guess" : "sure");
+    return;
+  }
   if (kind === "choice" && /^[1-4]$/.test(e.key)) { submit(Number(e.key) - 1); return; }
   if (kind !== "numeric") return;
   if (/^[0-9./()^!+]$/.test(e.key)) actions.key({ k: e.key });
   else if (e.key === "*") actions.key({ k: "×" });
   else if (e.key === "-") actions.key({ k: "−" });
   else if (e.key === "Backspace") actions.key({ k: "⌫" });
-  else if (e.key === "Enter") { actions.submit(); return; }
+  else if (e.key === "Enter") { actions.submit({ call: "sure" }); return; }
+  else if (e.key === "g" && confidenceOn()) { actions.submit({ call: "guess" }); return; }
   else return;
   render();
 });

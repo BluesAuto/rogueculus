@@ -34,10 +34,12 @@ export function newProfile() {
     runsCompleted: 0,
     runsWon: 0,
     skills: {}, // id -> see skillState()
-    settings: { speedBonus: true, haptics: true, notesCost: false },
+    settings: { speedBonus: true, haptics: true, notesCost: false, confidence: true },
     lemmasSeen: [],
     longRunsWon: 0,
     recent: {}, // skill id -> fingerprints of its last few questions (see game.js)
+    proofs: { seen: 0, caught: 0 }, // broken proofs faced and parried
+    calibration: { sure: [0, 0], guess: [0, 0] }, // [answers, right] for each call
   };
 }
 
@@ -67,13 +69,16 @@ export function currentTier(profile, id) {
   return Math.min(3, tierFor(s.box) + boost);
 }
 
-// Record an answer to a fresh problem.
-export function recordAttempt(profile, id, correct, { assisted = false } = {}) {
+// Record an answer to a fresh problem. A `guessed` right answer (the player
+// tapped Guess) counts toward accuracy and unlocks, but it doesn't promote the
+// box or build the same-day tier streak: luck isn't mastery.
+export function recordAttempt(profile, id, correct, { assisted = false, guessed = false } = {}) {
   const s = skillState(profile, id);
   const d = today();
   if (s.streakDay !== d) { s.streakDay = d; s.streak = 0; }
   s.lastDay = d;
   if (!correct) {
+    s.missDay = d;
     if (!assisted) s.attempts += 1;
     else s.assisted = (s.assisted ?? 0) + 1;
     s.box = s.box <= 1 ? 0 : 1;
@@ -86,6 +91,7 @@ export function recordAttempt(profile, id, correct, { assisted = false } = {}) {
   }
   s.attempts += 1;
   s.correct += 1;
+  if (guessed) return s;
   s.streak += 1;
   if (s.promotedDay !== d) {
     s.box = Math.min(5, s.box + 1);
@@ -129,6 +135,17 @@ export function unlockedSkills(profile) {
     }
   }
   return out;
+}
+
+// Skills missed in the last week that are still in a low box. Paradox bosses
+// draw on these (successive relearning: come back to what you got wrong).
+export const STRUGGLE_DAYS = 7;
+export function recentStruggles(profile) {
+  const d = today();
+  return Object.keys(profile.skills).filter((id) => {
+    const s = profile.skills[id];
+    return SKILL_BY_ID[id] && s.missDay != null && d - s.missDay <= STRUGGLE_DAYS && s.box <= 2;
+  });
 }
 
 export function isDue(profile, id) {

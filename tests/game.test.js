@@ -5,6 +5,9 @@ import * as G from "../js/game.js";
 import { makeRng } from "../js/rng.js";
 import { generateMap, reachable, ROWS } from "../js/map.js";
 import { SKILL_BY_ID } from "../js/skills/index.js";
+import { playRun as play, correctAnswer } from "./bot.js";
+
+const playRun = (profile, seed, accuracy, botSeed, roundTrip) => play(profile, seed, accuracy, botSeed, { roundTrip });
 
 test("Leitner boxes move up once per day, drop on miss", () => {
   const realNow = M.clock.now;
@@ -191,45 +194,8 @@ test("maps are connected: every node reachable, every path ends at the boss", ()
   }
 });
 
-// A bot that answers correctly with probability `skill`. Plays whole runs and
-// checks that runs always finish and that saving mid-run (JSON round trip)
-// changes nothing.
-function correctAnswer(run) {
-  const p = G.problemOf(run.fight.problem);
-  return SKILL_BY_ID[run.fight.problem.skillId].kind === "choice" ? p.correct : p.answer.toString();
-}
-
-function playRun(profile, seed, accuracy, botSeed, roundTrip) {
-  let run = G.newRun(profile, seed);
-  const bot = makeRng(botSeed);
-  let steps = 0;
-  while (run.phase !== "over") {
-    assert.ok(++steps < 2000, "run did not finish");
-    if (roundTrip) {
-      run = JSON.parse(JSON.stringify(run));
-      profile = JSON.parse(JSON.stringify(profile));
-    }
-    if (run.phase === "map") {
-      G.enterNode(profile, run, bot.pick(reachable(run.map, run.at)));
-    } else if (run.phase === "fight") {
-      if (run.fight.showPrimer) G.dismissPrimer(profile, run);
-      else if (run.fight.feedback) G.continueFight(profile, run);
-      else {
-        const right = bot.next() < accuracy;
-        const ans = correctAnswer(run);
-        const input = right ? ans : (typeof ans === "number" ? (ans + 1) % 4 : "-999");
-        const fb = G.submitAnswer(profile, run, input, 5000);
-        assert.equal(fb.correct, right);
-      }
-    } else if (run.phase === "reward") {
-      G.chooseReward(profile, run, 0);
-    } else if (run.phase === "rest") {
-      G.leaveRest(run);
-    }
-  }
-  return { run, profile };
-}
-
+// Whole runs played by a bot (see tests/bot.js). Saving mid-run (a JSON
+// round trip) must change nothing.
 test("bots finish runs; strong players win more than weak ones", () => {
   let strongWins = 0, weakWins = 0;
   for (let i = 0; i < 60; i++) {
@@ -251,7 +217,8 @@ test("long runs: three floors, a new map and a different Paradox each floor", ()
       if (run.phase === "map") G.enterNode(profile, run, bot.pick(reachable(run.map, run.at)));
       else if (run.phase === "fight") {
         if (run.fight.showPrimer) G.dismissPrimer(profile, run);
-        else if (run.fight.feedback) G.continueFight(profile, run);
+        else if (G.parryOpen(run)) G.answerParry(profile, run, G.proofOf(run.fight.parry).bad);
+        else if (run.fight.feedback || run.fight.parry) G.continueFight(profile, run);
         else G.submitAnswer(profile, run, correctAnswer(run), null);
       } else if (run.phase === "reward") {
         if (run.reward.kind === "boss") {
