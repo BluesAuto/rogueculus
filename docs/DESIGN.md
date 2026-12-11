@@ -16,7 +16,7 @@ The game builds **fluency**: recognizing a problem type and computing the answer
 | Retrieval practice | Answers are typed on a keypad; multiple choice only for categorical answers |
 | Setup over arithmetic | You can type the expression (`7!/(2!2!)`, `1-(5/6)^3`) and the game evaluates it exactly. Skills where the expression is the question (order of operations, fractions, exponents, number bases) accept only a plain number |
 | Interleaving | Problem picker never repeats a skill twice in a row and mixes unlocked topics |
-| Spacing | Leitner boxes per skill, measured in days (reviews due after 1, 2, 4, 8, 16 days); due and weak skills are picked more |
+| Spacing | Leitner boxes per skill, measured in days (reviews due after 1, 2, 4, 8, 16 days); due and weak skills are picked more, and so are new skills until you've answered them right twice |
 | Worked examples for novices | Every new skill opens with one worked-example card. The **Notes** button reopens it mid-fight, and the Notes library on the title screen and map holds every unlocked page |
 | No hard timers | Untimed problems; optional speed bonus only for beating your own best |
 | Engagement is not learning | Stats screen shows first-try accuracy per skill |

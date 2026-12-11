@@ -136,9 +136,9 @@ export function isDue(profile, id) {
 }
 
 // Choose the next skill to ask. Interleaving: never the same skill twice in a
-// row when there's another option. Weights favor due and weak skills, a brand
-// new skill, and the enemy's topic. `forced` is a skill queued to come back
-// after a miss.
+// row when there's another option. Weights favor due and weak skills, new
+// skills (until they've been answered right twice), and the enemy's topic.
+// `forced` is a skill queued to come back after a miss.
 export function pickSkill(profile, rng, { last = null, preferTopic = null, forced = null } = {}) {
   const pool = unlockedSkills(profile);
   if (forced && pool.includes(forced) && forced !== last) return forced;
@@ -146,8 +146,9 @@ export function pickSkill(profile, rng, { last = null, preferTopic = null, force
   const entries = candidates.map((id) => {
     const s = profile.skills[id];
     let w = 1;
-    if (!s || s.attempts === 0) w += 3; // new skill: introduce it soon
+    if (!s || s.attempts === 0) w += 4; // new skill: introduce it soon
     else {
+      if (s.correct < SKILL_UNLOCK_CORRECT) w += 2; // still new: bring it back so the next skill opens
       if (isDue(profile, id)) w += 2;
       if (s.box <= 1) w += 1.5;
       if (s.box >= MASTERED_BOX) w *= 0.5;
