@@ -16,6 +16,7 @@ The game builds **fluency**: recognizing a problem type and computing the answer
 | Retrieval practice | Answers are typed on a keypad; multiple choice only for categorical answers |
 | Setup over arithmetic | You can type the expression (`7!/(2!2!)`, `1-(5/6)^3`) and the game evaluates it exactly. Skills where the expression is the question (order of operations, fractions, exponents, number bases) accept only a plain number |
 | Interleaving | Problem picker never repeats a skill twice in a row and mixes unlocked topics |
+| Vary the surface, keep the concept | Every skill and tier can produce at least 20 different questions (new numbers and new contexts), and a skill never repeats any of its last 8 questions, so a returning skill makes you redo the method instead of recalling an answer |
 | Spacing | Leitner boxes per skill, measured in days (reviews due after 1, 2, 4, 8, 16 days); due and weak skills are picked more, and so are new skills until you've answered them right twice |
 | Worked examples for novices | Every new skill opens with one worked-example card. The **Notes** button reopens it mid-fight, and the Notes library on the title screen and map holds every unlocked page |
 | No hard timers | Untimed problems; optional speed bonus only for beating your own best |
@@ -23,7 +24,8 @@ The game builds **fluency**: recognizing a problem type and computing the answer
 
 ## Loop
 
-- **Run**: about 6 minutes. A branching map of 6 rows plus a boss. The game saves after every answer and node, so closing the app costs nothing.
+- **Run**: about 6 minutes. A branching map of 6 rows plus a boss.
+- **Long run** (optional, from the title screen): 3 floors, each a fresh map with its own Paradox, about 18 minutes. After each Paradox you recover a quarter of your missing HP and pick 1 of 3 Lemmas. Each floor down adds 30% enemy HP and 15% to their hits, and on floor 3 charged hits come one answer sooner. No Paradox repeats within a run. Simulated win rates: 80% accuracy about 33%, 90% about 77%, 100% about 100% (short runs: 50%, 82%, 100%). The game saves after every answer and node, so closing the app costs nothing.
 - **Nodes**: Fight, Elite (tougher, better reward), Rest (heal), Cache (free Lemma), Boss.
 - **Combat**: a correct answer deals damage (more for harder tiers). A wrong answer lets the Fallacy hit you, and a missed multiple-choice question hits 1.5 times harder. Every few turns the Fallacy also lands a charged attack, so HP drains even on good runs and route choice matters. HP carries over between nodes.
 - **Rewards**: after a Fight or Elite, pick 1 of 3 from Lemmas you don't own, a heal or a max-HP increase.
@@ -49,6 +51,7 @@ Mastery is the only thing that carries over.
 - **Update 3 (10 Dec 2026)**: 9 topics, 52 skills. Notes button and library. Spacing by days. Added Number theory (mod, gcd/lcm, primes and divisors, powers mod m, modular inverses), Graphs (edge counting, degrees, shortest paths, BFS/DFS order, adjacency matrices, with drawn graphs) and Calculus for ML (power rule, product/quotient, chain rule and sigmoid, partial derivatives of a loss, gradient descent steps). 6 new Fallacies, 3 new Paradox bosses (Hilbert's Hotel, Braess's Paradox, Gabriel's Horn), 3 new Lemmas (Euclid's Algorithm, Shortest Path, Gradient Descent).
 - **Update 4 (11 Dec 2026)**: every worked example is now an animated lesson, and every concept has a "Where it's used" tip. See Lessons below.
 - **Update 5 (11 Dec 2026)**: 12 topics, 67 skills. Added Statistics (mean and median, variance and SD, z-scores and the 68-95-99.7 rule, Bayes with counts and rates, least-squares lines), Recurrences (unrolling, closed forms, counting stairs and strings, counting recursive calls with and without a memo, induction) and Relations & functions (counting functions, injections and surjections, composition and inverses, relation properties, equivalence classes, pigeonhole). Each skill has a verifier, an animated lesson and a tip. 6 new Fallacies, 3 new Paradox bosses (Simpson's Paradox, the Horse Paradox, Galileo's Paradox), 3 new Lemmas (Regression to the Mean, Dynamic Programming, Inverse Function). Multiple-choice answers made of words now stack in one column.
+- **Update 5.1 (11 Dec 2026)**: Long run mode. New skills come up a little more often. Question pools widened so every skill and tier has at least 20 versions (34 had fewer, some only 2), and recent questions don't repeat.
 - **Update 6 (suggested)**: Information theory (entropy, cross-entropy, Huffman codes).
 - **Next (suggested)**: a monthly Checkup run that samples every topic, and your own Fallacy illustrations.
 

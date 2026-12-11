@@ -193,13 +193,16 @@ export const numtheorySkills = [
       answer: "5",
     },
     gen(rng, tier) {
-      const m = tier === 1 ? rng.pick([5, 7]) : tier === 2 ? rng.pick([7, 11, 13]) : rng.pick([13, 17, 19, 23, 26]);
+      const m = tier === 1 ? rng.pick([5, 7, 8, 9, 10]) : tier === 2 ? rng.pick([7, 11, 13]) : rng.pick([13, 17, 19, 23, 26]);
       let a;
       do a = rng.int(2, m - 1); while (gcd(a, m) !== 1);
       let x = 1;
       while ((a * x) % m !== 1) x++;
       return {
-        prompt: `Find $x$ in $\\{0, \\dots, ${m - 1}\\}$ with $${a}x \\equiv 1 \\pmod{${m}}$.`,
+        prompt: rng.pick([
+          `Find $x$ in $\\{0, \\dots, ${m - 1}\\}$ with $${a}x \\equiv 1 \\pmod{${m}}$.`,
+          `What is the inverse of ${a} mod ${m}? (Give a number from 0 to ${m - 1}.)`,
+        ]),
         answer: F(x), params: { a, m },
         solution: [`Look for a multiple of ${a} that is 1 more than a multiple of ${m}.`, `$${a} \\cdot ${x} = ${a * x} = ${(a * x - 1) / m} \\cdot ${m} + 1$, so $x = ${x}$.`],
       };

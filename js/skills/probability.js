@@ -3,6 +3,21 @@
 
 import { F, Frac, nCr } from "../frac.js";
 
+// One card from a standard 52-card deck: [description, number of such cards].
+const CARDS = {
+  heart: ["a heart", 13], face: ["a face card (J, Q or K)", 12], ace: ["an ace", 4], red: ["a red card", 26],
+  redface: ["a red face card", 6], number: ["a number card (2 to 10)", 36], spadeace: ["a spade or an ace", 16],
+  blackking: ["a black king", 2], low: ["a 2, 3 or 4", 12], notheart: ["not a heart", 39],
+};
+// Facts about one die roll, named so the tests can check each one separately.
+const DIE_FACTS = {
+  even: "even", odd: "odd", prime: "prime", gt2: "greater than 2", gt3: "greater than 3", gt4: "greater than 4",
+  le2: "at most 2", le3: "at most 3", le4: "at most 4", le5: "at most 5",
+};
+const dieFact = (key, x) => key === "even" ? x % 2 === 0 : key === "odd" ? x % 2 === 1 : key === "prime" ? [2, 3, 5].includes(x)
+  : key.startsWith("gt") ? x > Number(key.slice(2)) : x <= Number(key.slice(2));
+const family = (key) => key.replace(/\d/g, "").replace("odd", "even");
+
 export const probabilitySkills = [
   {
     id: "p.basic",
@@ -38,6 +53,26 @@ export const probabilitySkills = [
           solution: [`Results ${k + 1} to 6: that's ${6 - k} outcomes out of 6.`, `$P = \\frac{${6 - k}}{6} = ${ans.tex()}$.`],
         };
       }
+      if (tier === 2 && rng.next() < 0.35) {
+        const key = rng.pick(Object.keys(CARDS));
+        const [what, count] = CARDS[key];
+        const ans = new Frac(count, 52);
+        return {
+          prompt: `Draw one card from a shuffled standard 52-card deck. What is the probability it's ${what}?`,
+          answer: ans, params: { form: "card", key },
+          solution: [`There are ${count} such cards out of 52.`, `$P = \\frac{${count}}{52} = ${ans.tex()}$.`],
+        };
+      }
+      if (tier === 2 && rng.next() < 0.3) {
+        const d = rng.int(0, 5);
+        const ways = d === 0 ? 6 : 2 * (6 - d);
+        const ans = new Frac(ways, 36);
+        return {
+          prompt: d === 0 ? `Roll two fair dice. What is P(both show the same number)?` : `Roll two fair dice. What is P(the two results differ by exactly ${d})?`,
+          answer: ans, params: { form: "diff-eq", d },
+          solution: [`There are $6 \\times 6 = 36$ ordered outcomes.`, d === 0 ? `Doubles: (1,1) to (6,6), 6 outcomes.` : `Pairs ${d} apart: ${6 - d} with the first die higher and ${6 - d} with it lower, ${ways} in all.`, `$P = \\frac{${ways}}{36} = ${ans.tex()}$.`],
+        };
+      }
       if (tier === 2) {
         const s = rng.int(2, 12);
         const ways = 6 - Math.abs(7 - s);
@@ -50,6 +85,26 @@ export const probabilitySkills = [
             `Pairs summing to ${s}: ${ways}.`,
             `$P = \\frac{${ways}}{36} = ${ans.tex()}$.`,
           ],
+        };
+      }
+      if (rng.next() < 0.25) {
+        const m = rng.int(2, 5);
+        const ans = new Frac(m * m, 36);
+        return {
+          prompt: `Roll two fair dice. What is P(the larger result is at most ${m})?`,
+          answer: ans, params: { form: "max-le", m },
+          solution: [`Both dice must show ${m} or less: $${m} \\times ${m} = ${m * m}$ outcomes.`, `$P = \\frac{${m * m}}{36} = ${ans.tex()}$.`],
+        };
+      }
+      if (rng.next() < 0.35) {
+        const s = rng.int(3, 10);
+        let ways = 0;
+        for (let t = 2; t <= s; t++) ways += 6 - Math.abs(7 - t);
+        const ans = new Frac(ways, 36);
+        return {
+          prompt: `Roll two fair dice. What is P(sum ≤ ${s})?`,
+          answer: ans, params: { form: "sum-le", s },
+          solution: [`Add the ways for each sum from 2 to ${s}: ${ways} of the 36 outcomes.`, `$P = \\frac{${ways}}{36} = ${ans.tex()}$.`],
         };
       }
       const s = rng.int(4, 11);
@@ -94,7 +149,11 @@ export const probabilitySkills = [
       return {
         prompt: atLeast
           ? `Flip ${n} fair coins. What is P(at least ${k} heads)?`
-          : rng.pick([`Flip ${n} fair coins. What is P(exactly ${k} heads)?`, `A random ${n}-bit string: what is P(exactly ${k} ones)?`]),
+          : rng.pick([
+              `Flip ${n} fair coins. What is P(exactly ${k} heads)?`,
+              `A random ${n}-bit string: what is P(exactly ${k} ones)?`,
+              `You guess on ${n} true/false questions. What is P(exactly ${k} right)?`,
+            ]),
         answer: ans, params: { n, k, atLeast },
         solution: atLeast
           ? [`Total: $2^{${n}} = ${total}$.`, `Add $\\binom{${n}}{j}$ for $j = ${k}..${n}$: ${ways}.`, `$P = \\frac{${ways}}{${total}} = ${ans.tex()}$.`]
@@ -119,23 +178,42 @@ export const probabilitySkills = [
       answer: "7/8",
     },
     gen(rng, tier) {
-      if (tier === 1) {
-        const n = rng.int(2, 5);
+      if (tier === 1 && rng.next() < 0.65) {
+        const n = rng.int(2, 6);
         const ans = F(1).sub(new Frac(1, 2 ** n));
         return {
-          prompt: `Flip ${n} fair coins. What is P(at least one head)?`,
+          prompt: rng.pick([
+            `Flip ${n} fair coins. What is P(at least one head)?`,
+            `A random ${n}-bit string: what is P(it has at least one 1)?`,
+            `You guess on ${n} true/false questions. What is P(at least one is right)?`,
+          ]),
           answer: ans, params: { form: "coins", n },
           solution: [`P(no heads) $= \\left(\\frac{1}{2}\\right)^{${n}} = \\frac{1}{${2 ** n}}$.`, `$1 - \\frac{1}{${2 ** n}} = ${ans.tex()}$.`],
         };
       }
-      const n = tier === 2 ? 2 : 3;
-      const face = rng.int(1, 6);
-      const none = new Frac(5, 6).pow(n);
+      // A d-sided die (or d equally likely outcomes) tried n times; at least one hit on `face`.
+      const n = tier === 3 ? rng.int(3, 4) : 2;
+      if (tier > 1 && rng.next() < 0.4) {
+        const d = rng.pick([2, 4, 5, 10]);
+        const none = new Frac(d - 1, d).pow(n);
+        const ans = F(1).sub(none);
+        return {
+          prompt: rng.pick([
+            `Each of ${n} servers is down with probability $\\frac{1}{${d}}$, independently. What is P(at least one is down)?`,
+            `Each of ${n} independent tests fails with probability $\\frac{1}{${d}}$. What is P(at least one fails)?`,
+          ]),
+          answer: ans, params: { form: "dice", n, face: 1, sides: d },
+          solution: [`P(none fail) $= \\left(${new Frac(d - 1, d).tex()}\\right)^{${n}} = ${none.tex()}$.`, `$1 - ${none.tex()} = ${ans.tex()}$.`],
+        };
+      }
+      const sides = tier === 1 ? rng.pick([4, 8]) : rng.pick([4, 6, 6, 8, 10, 12]);
+      const face = rng.int(1, sides);
+      const none = new Frac(sides - 1, sides).pow(n);
       const ans = F(1).sub(none);
       return {
-        prompt: `Roll a fair die ${n} times. What is P(at least one ${face})?`,
-        answer: ans, params: { form: "dice", n, face },
-        solution: [`P(no ${face} in one roll) $= \\frac{5}{6}$, so P(none in ${n}) $= ${none.tex()}$.`, `$1 - ${none.tex()} = ${ans.tex()}$.`],
+        prompt: sides === 6 ? `Roll a fair die ${n} times. What is P(at least one ${face})?` : `Roll a fair ${sides}-sided die ${n} times. What is P(at least one ${face})?`,
+        answer: ans, params: { form: "dice", n, face, sides },
+        solution: [`P(no ${face} in one roll) $= ${new Frac(sides - 1, sides).tex()}$, so P(none in ${n}) $= ${none.tex()}$.`, `$1 - ${none.tex()} = ${ans.tex()}$.`],
       };
     },
   },
@@ -155,6 +233,15 @@ export const probabilitySkills = [
       answer: "1/12",
     },
     gen(rng, tier) {
+      if (tier === 1 && rng.next() < 0.6) {
+        const a = rng.int(1, 5), b = rng.int(2, 6);
+        const pa = new Frac(a, 6), pb = new Frac(7 - b, 6), ans = pa.mul(pb);
+        return {
+          prompt: `Roll two fair dice. What is P(the first shows at most ${a} and the second at least ${b})?`,
+          answer: ans, params: { form: "dice-pair", a, b },
+          solution: [`The dice are independent, so multiply: $${pa.tex()} \\times ${pb.tex()}$.`, `$= ${ans.tex()}$.`],
+        };
+      }
       if (tier === 1) {
         const k = rng.int(1, 5);
         const pd = new Frac(k, 6);
@@ -197,11 +284,15 @@ export const probabilitySkills = [
       answer: "3/10",
     },
     gen(rng, tier) {
-      const r = rng.int(2, tier === 1 ? 4 : 6), b = rng.int(1, tier === 1 ? 3 : 5), t = r + b;
+      const r = rng.int(2, 6), b = rng.int(1, tier === 1 ? 4 : 5), t = r + b;
+      const [thing, R, B] = rng.pick([["marbles", "red", "blue"], ["socks", "black", "white"], ["pens", "working", "dry"]]);
+      const holder = { marbles: "A bag", socks: "A drawer", pens: "A cup" }[thing];
       if (tier === 3 && rng.next() < 0.6) {
         const ans = new Frac(2 * r * b, t * (t - 1));
         return {
-          prompt: `A bag has ${r} red and ${b} blue marbles. Draw 2 without replacement. What is P(one of each color)?`,
+          prompt: thing === "pens"
+            ? `${holder} has ${r} working and ${b} dry pens. Grab 2 at random. What is P(one of each)?`
+            : `${holder} has ${r} ${R} and ${b} ${B} ${thing}. Draw 2 without replacement. What is P(one of each color)?`,
           answer: ans, params: { form: "mixed", r, b },
           solution: [
             `Red then blue: $\\frac{${r}}{${t}} \\cdot \\frac{${b}}{${t - 1}}$. Blue then red gives the same product.`,
@@ -211,7 +302,9 @@ export const probabilitySkills = [
       }
       const ans = new Frac(r * (r - 1), t * (t - 1));
       return {
-        prompt: `A bag has ${r} red and ${b} blue marbles. Draw 2 without replacement. What is P(both red)?`,
+        prompt: thing === "pens"
+          ? `${holder} has ${r} working and ${b} dry pens. Grab 2 at random. What is P(both work)?`
+          : `${holder} has ${r} ${R} and ${b} ${B} ${thing}. Draw 2 without replacement. What is P(both ${R})?`,
         answer: ans, params: { form: "both", r, b },
         solution: [`$\\frac{${r}}{${t}} \\times \\frac{${r - 1}}{${t - 1}}$.`, `$= \\frac{${r * (r - 1)}}{${t * (t - 1)}} = ${ans.tex()}$.`],
       };
@@ -234,6 +327,17 @@ export const probabilitySkills = [
       answer: "2.5",
     },
     gen(rng, tier) {
+      if (tier === 1 && rng.next() < 0.5) {
+        const count = rng.int(3, 5);
+        const values = Array.from({ length: count }, () => rng.int(0, 10));
+        const sum = values.reduce((a, b) => a + b, 0);
+        const ans = new Frac(sum, count);
+        return {
+          prompt: `A spinner has ${count} equal sections labeled ${values.slice(0, -1).join(", ")} and ${values[count - 1]}. What is the expected value of one spin?`,
+          answer: ans, params: { form: "values", values },
+          solution: [`Each section has probability $\\frac{1}{${count}}$, so the expected value is the average.`, `$\\frac{${values.join(" + ")}}{${count}} = ${ans.tex()}$.`],
+        };
+      }
       if (tier === 1) {
         const n = rng.pick([4, 6, 8, 10, 12, 20]);
         const ans = new Frac(n + 1, 2);
@@ -286,6 +390,21 @@ export const probabilitySkills = [
       answer: "2/3",
     },
     gen(rng, tier) {
+      if (tier === 1 && rng.next() < 0.6) {
+        const keys = Object.keys(DIE_FACTS);
+        let given, want, B;
+        do {
+          given = rng.pick(keys); want = rng.pick(keys);
+          B = [1, 2, 3, 4, 5, 6].filter((x) => dieFact(given, x));
+        } while (family(given) === family(want) || B.length < 2);
+        const AB = B.filter((x) => dieFact(want, x));
+        const ans = new Frac(AB.length, B.length);
+        return {
+          prompt: `Roll a fair die. Given the result is ${DIE_FACTS[given]}, what is the probability it's ${DIE_FACTS[want]}?`,
+          answer: ans, params: { form: "die-facts", given, want },
+          solution: [`Given ${DIE_FACTS[given]}: {${B.join(", ")}}.`, `Of those, ${AB.length ? `{${AB.join(", ")}}` : "none"} ${AB.length === 1 ? "is" : "are"} ${DIE_FACTS[want]}.`, `$P = \\frac{${AB.length}}{${B.length}} = ${ans.tex()}$.`],
+        };
+      }
       if (tier === 1) {
         const k = rng.int(1, 5);
         const parity = rng.pick(["even", "odd"]);
@@ -306,6 +425,33 @@ export const probabilitySkills = [
           prompt: `Roll two dice. Given the first die shows ${first}, what is P(sum ≥ ${s})?`,
           answer: ans, params: { form: "first", first, s },
           solution: [`The second die needs at least ${s - first}.`, `That's ${ways} of 6 faces: $${ans.tex()}$.`],
+        };
+      }
+      const form = rng.pick(["atleast", "given-sum", "given-sum", "ge-double"]);
+      if (form === "given-sum") {
+        let s, face, B, AB;
+        do {
+          s = rng.int(3, 11); face = rng.int(1, 6);
+          B = [1, 2, 3, 4, 5, 6].flatMap((a) => [1, 2, 3, 4, 5, 6].map((b) => [a, b])).filter(([a, b]) => a + b === s);
+          AB = B.filter(([a, b]) => a === face || b === face);
+        } while (AB.length === 0);
+        const ans = new Frac(AB.length, B.length);
+        return {
+          prompt: `Roll two dice. Given the sum is ${s}, what is P(at least one die shows ${face})?`,
+          answer: ans, params: { form: "given-sum", s, face },
+          solution: [`Ordered pairs with sum ${s}: ${B.map(([a, b]) => `(${a},${b})`).join(", ")}. That's ${B.length}.`, `${AB.length} of them contain a ${face}.`, `$P = \\frac{${AB.length}}{${B.length}} = ${ans.tex()}$.`],
+        };
+      }
+      if (form === "ge-double") {
+        const s = rng.int(6, 11);
+        let n = 0;
+        for (let t = s; t <= 12; t++) n += 6 - Math.abs(7 - t);
+        const doubles = [1, 2, 3, 4, 5, 6].filter((d) => 2 * d >= s).length;
+        const ans = new Frac(doubles, n);
+        return {
+          prompt: `Roll two dice. Given the sum is at least ${s}, what is P(doubles)?`,
+          answer: ans, params: { form: "ge-double", s },
+          solution: [`Outcomes with sum at least ${s}: ${n}.`, `Doubles among them: ${doubles}.`, `$P = \\frac{${doubles}}{${n}} = ${ans.tex()}$.`],
         };
       }
       const face = rng.int(1, 6);

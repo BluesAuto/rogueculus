@@ -131,7 +131,14 @@ export const foundationSkills = [
         const x = rng.pick([2, 3, 4, 5, 10]), k = rng.int(1, x === 2 ? 5 : 3);
         return { prompt: `What is $${x}^{-${k}}$? (A fraction is fine.)`, answer: new Frac(1, x ** k), params: { form: "neg", x, k }, solution: [`$${x}^{-${k}} = \\frac{1}{${x}^{${k}}}$.`, `$= \\frac{1}{${x ** k}}$.`] };
       }
-      const [x, p, q] = rng.pick([[8, 2, 3], [16, 3, 4], [27, 2, 3], [4, 3, 2], [9, 3, 2], [32, 2, 5], [8, 4, 3], [25, 3, 2], [9, -1, 2], [8, -2, 3], [16, -1, 4]]);
+      // x = root^q, raised to p/q. Keep the numbers small enough to do in your head.
+      const combos = [];
+      for (const q of [2, 3, 4, 5]) for (const r of [2, 3, 4, 5, 10]) for (const p of [-2, -1, 2, 3, 4, 5]) {
+        const g = (a, b) => (b ? g(b, a % b) : a);
+        if (r ** q > 1000 || g(Math.abs(p), q) !== 1 || r ** Math.abs(p) > 200 || (p < 0 && q > 3)) continue;
+        combos.push([r ** q, p, q]);
+      }
+      const [x, p, q] = rng.pick(combos);
       const root = Math.round(x ** (1 / q));
       const val = p >= 0 ? F(root ** p) : new Frac(1, root ** -p);
       return {

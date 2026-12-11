@@ -80,16 +80,20 @@ export const relationsSkills = [
           solution: [`No two inputs may share an output: ${b} choices for the first, ${b - 1} for the second, and so on.`, `$${Array.from({ length: a }, (_, i) => b - i).join(" \\cdot ")} = ${ans}$.`],
         };
       }
-      const b = rng.int(2, 3), a = rng.int(b + 1, 5), ans = surjections(a, b);
+      const b = rng.int(2, 4), a = rng.int(b + 1, 6), ans = surjections(a, b);
       const text = rng.pick([
         `How many functions from a ${a}-element set onto a ${b}-element set are there (every output gets used)?`,
         `${NUM_NAMES[a][0].toUpperCase() + NUM_NAMES[a].slice(1)} tasks go to ${b} workers, and every worker gets at least one. How many assignments are there?`,
+        `You paint ${a} different rooms using ${b} colors, and every color must be used at least once. How many paint plans are there?`,
       ]);
       return {
         prompt: text, answer: F(ans), params: { form: "onto", a, b },
         solution: b === 2 ? [
           `All functions: $2^{${a}} = ${2 ** a}$. Subtract the 2 that send everything to one output.`,
           `$${2 ** a} - 2 = ${ans}$.`,
+        ] : b === 4 ? [
+          `Inclusion-exclusion: all $4^{${a}}$, minus those missing an output $4 \\cdot 3^{${a}}$, plus those missing two $6 \\cdot 2^{${a}}$, minus those missing three $4 \\cdot 1$.`,
+          `$${4 ** a} - ${4 * 3 ** a} + ${6 * 2 ** a} - 4 = ${ans}$.`,
         ] : [
           `All functions: $3^{${a}} = ${3 ** a}$. Subtract those that miss an output: $3 \\cdot 2^{${a}} = ${3 * 2 ** a}$.`,
           `That subtracted the 3 constant functions twice, so add them back: $${3 ** a} - ${3 * 2 ** a} + 3 = ${ans}$.`,
@@ -303,14 +307,23 @@ export const relationsSkills = [
         { k: 4, what: "cards from a shuffled deck", cat: "suit", same: "have the same suit" },
         { k: 7, what: "people", cat: "day of the week they were born", same: "were born on the same day of the week" },
         { k: 10, what: "integers", cat: "last digit", same: "end in the same digit" },
+        { k: 6, what: "dice rolls", cat: "face", same: "show the same face" },
+        { k: 26, what: "English words", cat: "first letter", same: "start with the same letter" },
+        { k: 24, what: "messages", cat: "hour of the day it was sent", same: "were sent in the same hour of the day" },
+        { k: 8, what: "files", cat: "3-bit checksum", same: "have the same 3-bit checksum" },
+        { k: 60, what: "people", cat: "minute past the hour they arrived", same: "arrived in the same minute past the hour" },
+        { k: 9, what: "positive integers", cat: "remainder mod 9", same: "leave the same remainder mod 9" },
       ];
       if (tier === 1) {
         if (rng.next() < 0.5) {
-          const m = rng.int(2, 6);
+          const m = rng.int(2, 8);
           return {
-            prompt: `A drawer has socks in ${m} colors. How many must you take, without looking, to be sure of a matching pair?`,
+            prompt: rng.pick([
+              `A drawer has socks in ${m} colors. How many must you take, without looking, to be sure of a matching pair?`,
+              `A jar has candies in ${m} flavors. How many must you grab, without looking, to be sure of two of the same flavor?`,
+            ]),
             answer: F(m + 1), params: { form: "force", k: m, r: 2 },
-            solution: [`Worst case: one of each color, ${m} socks, no pair.`, `One more forces a match: ${m + 1}.`],
+            solution: [`Worst case: one of each of the ${m} kinds, ${m} items with no two alike.`, `One more forces a match: ${m + 1}.`],
           };
         }
         const s = rng.pick(SETUPS);

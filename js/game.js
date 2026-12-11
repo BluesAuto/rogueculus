@@ -16,6 +16,12 @@ export const RETRY_GAP = 3; // a missed skill returns after 2 other problems
 export const BASE_DAMAGE = { 1: 6, 2: 8, 3: 10 };
 export const CHOICE_DAMAGE = 7;
 export const CHOICE_MISS_MULT = 1.5;
+export const LONG_FLOORS = 3; // a long run: three maps, a Paradox at the end of each
+export const RECENT_KEEP = 8; // a skill won't repeat any of its last 8 questions
+const FLOOR_HP = 0.3; // each floor below the first adds 30% enemy HP
+const FLOOR_ATK = 0.15; // and 15% to their hits
+const FLOOR_HEAL = 0.25; // share of missing HP restored between floors
+const FAST_CHARGE_FLOOR = 3; // from this floor on, charged hits come one answer sooner
 
 const rngOf = (run) => makeRng(run.rngState);
 const keepRng = (run, rng) => { run.rngState = rng.getState(); };
@@ -25,11 +31,13 @@ export function unlockedTopics(profile) {
   return TOPICS.filter((t) => M.isTopicUnlocked(profile, t.id)).map((t) => t.id);
 }
 
-export function newRun(profile, seed = newSeed()) {
+// mode "short" is one floor; "long" is LONG_FLOORS floors with a boss on each.
+export function newRun(profile, seed = newSeed(), { mode = "short" } = {}) {
   const rng = makeRng(seed);
   const map = generateMap(rng);
   return {
     version: 1, seed, rngState: rng.getState(), map,
+    mode, floor: 1, floors: mode === "long" ? LONG_FLOORS : 1, bossesBeaten: [],
     at: null, path: [], hp: START_HP, maxHp: START_HP, lemmas: [],
     phase: "map", fight: null, reward: null, restHealed: 0,
     retry: [], lastSkill: null, llnBonus: 0, solved: [],
@@ -59,8 +67,9 @@ export function enterNode(profile, run, nodeId) {
     startFight(profile, run, rng, rng.pick(ELITE_ENEMIES), node.row);
   } else if (node.type === "boss") {
     const topics = unlockedTopics(profile);
-    const pool = BOSSES.filter((id) => topics.includes(ENEMIES[id].topic));
-    startFight(profile, run, rng, rng.pick(pool.length ? pool : BOSSES), node.row);
+    const open = BOSSES.filter((id) => topics.includes(ENEMIES[id].topic));
+    const fresh = open.filter((id) => !(run.bossesBeaten ?? []).includes(id)); // a long run never repeats a Paradox
+    startFight(profile, run, rng, rng.pick(fresh.length ? fresh : open.length ? open : BOSSES), node.row);
   } else if (node.type === "rest") {
     const heal = Math.ceil(run.maxHp * 0.4);
     const before = run.hp;
@@ -76,11 +85,12 @@ export function enterNode(profile, run, nodeId) {
 
 function startFight(profile, run, rng, enemyId, row) {
   const e = ENEMIES[enemyId];
-  const scale = 1 + 0.07 * row; // deeper rows: tougher enemies, same math
+  const deeper = (run.floor ?? 1) - 1; // floors below the first in a long run
+  const scale = 1 + 0.07 * row + FLOOR_HP * deeper; // deeper rows and floors: tougher enemies, same math
   const hp = Math.round(e.hp * scale);
   run.fight = {
     enemyId, hp, maxHp: hp,
-    atk: Math.round(e.atk * (1 + 0.05 * row)), charge: Math.round(e.charge * (1 + 0.1 * row)), chargeEvery: e.chargeEvery,
+    atk: Math.round(e.atk * (1 + 0.05 * row + FLOOR_ATK * deeper)), charge: Math.round(e.charge * (1 + 0.1 * row + FLOOR_ATK * deeper)), chargeEvery: (run.floor ?? 1) >= FAST_CHARGE_FLOOR ? e.chargeEvery - 1 : e.chargeEvery,
     turn: 0, streak: 0, correctCount: 0, problem: null, showPrimer: false, feedback: null, outcome: null,
     pigeonholeUsed: false, rerollUsed: false, bayesArmed: false, shielded: false,
   };
@@ -100,10 +110,35 @@ function nextProblem(profile, run, rng, { exclude = null } = {}) {
   });
   run.retry = run.retry.filter((r) => r.id !== id);
   const st = M.skillState(profile, id);
-  f.problem = { skillId: id, tier: M.currentTier(profile, id), seed: rng.int(0, 2 ** 31 - 1), startedAt: null, peeked: false };
+  const tier = M.currentTier(profile, id);
+  f.problem = { skillId: id, tier, seed: freshSeed(profile, rng, id, tier), startedAt: null, peeked: false };
   f.showPrimer = !st.seenPrimer;
   f.feedback = null;
   run.lastSkill = id;
+}
+
+// A short fingerprint of a problem's text, numbers, picture and options.
+export function problemKey(p) {
+  const text = p.prompt + "|" + (p.code ?? "") + "|" + JSON.stringify(p.graph ?? null) + "|" + JSON.stringify(p.choices ?? null);
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+}
+
+// Pick a seed whose problem isn't one of this skill's recent questions, so a
+// skill comes back with new numbers. Gives up after a few tries for skills
+// with very few possible questions.
+export function freshSeed(profile, rng, id, tier) {
+  profile.recent ??= {};
+  const recent = profile.recent[id] ?? [];
+  let seed, key;
+  for (let tries = 0; tries < 12; tries++) {
+    seed = rng.int(0, 2 ** 31 - 1);
+    key = problemKey(SKILL_BY_ID[id].gen(makeRng(seed), tier));
+    if (!recent.includes(key)) break;
+  }
+  profile.recent[id] = [...recent.filter((k) => k !== key), key].slice(-RECENT_KEEP);
+  return seed;
 }
 
 export function dismissPrimer(profile, run) {
@@ -237,7 +272,9 @@ export function continueFight(profile, run) {
   } else if (f.outcome === "won") {
     const enemy = ENEMIES[f.enemyId];
     if (enemy.boss) {
-      endRun(profile, run, true);
+      run.bossesBeaten = [...(run.bossesBeaten ?? []), f.enemyId];
+      if ((run.floor ?? 1) < (run.floors ?? 1)) nextFloor(profile, run, rng);
+      else endRun(profile, run, true);
     } else {
       if (enemy.elite) { run.maxHp += 3; run.hp += 3; }
       run.reward = { kind: enemy.elite ? "elite" : "fight", options: rewardOptions(profile, run, rng, enemy.elite ? 3 : 2) };
@@ -248,6 +285,20 @@ export function continueFight(profile, run) {
     nextProblem(profile, run, rng);
   }
   keepRng(run, rng);
+}
+
+// Long runs: after a floor's Paradox, recover a quarter of your missing HP,
+// take a page (3 Lemmas to choose from), then descend to a fresh map.
+function nextFloor(profile, run, rng) {
+  const before = run.hp;
+  run.hp += Math.ceil((run.maxHp - run.hp) * FLOOR_HEAL);
+  run.reward = { kind: "boss", options: rewardOptions(profile, run, rng, 3), healed: run.hp - before };
+  run.fight = null;
+  run.phase = "reward";
+  run.floor += 1;
+  run.map = generateMap(rng);
+  run.at = null;
+  run.path = [];
 }
 
 export function lemmaPool(profile, run) {
@@ -295,9 +346,11 @@ function endRun(profile, run, won) {
   run.result = {
     won, correct: run.stats.correct, wrong: run.stats.wrong, nodes: run.stats.nodes,
     lemmas: run.lemmas.slice(), durationMs: Date.now() - run.startedAt,
+    mode: run.mode ?? "short", floor: run.floor ?? 1, floors: run.floors ?? 1,
   };
   profile.runsCompleted += 1;
   if (won) profile.runsWon += 1;
+  if (won && run.mode === "long") profile.longRunsWon = (profile.longRunsWon ?? 0) + 1;
 }
 
 export function abandonRun(profile, run) {

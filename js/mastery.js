@@ -36,6 +36,8 @@ export function newProfile() {
     skills: {}, // id -> see skillState()
     settings: { speedBonus: true, haptics: true, notesCost: false },
     lemmasSeen: [],
+    longRunsWon: 0,
+    recent: {}, // skill id -> fingerprints of its last few questions (see game.js)
   };
 }
 

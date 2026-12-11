@@ -95,16 +95,53 @@ export const countingSkills = [
           solution: [`Independent choices multiply.`, `$${f.join(" \\times ")} = ${total}$.`],
         };
       }
-      const k = rng.pick([2, 3]);
-      const f = [9, ...Array(k - 1).fill(10)];
+      const form = rng.pick(["digits", "plate", "password", "menu"]);
+      if (form === "digits") {
+        const k = rng.int(2, 5);
+        const f = [9, ...Array(k - 1).fill(10)];
+        const total = f.reduce((a, b) => a * b, 1);
+        return {
+          prompt: rng.pick([
+            `How many ${k}-digit numbers are there? (The first digit can't be 0.)`,
+            `How many ${k}-digit numbers don't start with 0?`,
+          ]),
+          answer: F(total), params: { factors: f },
+          solution: [
+            `First digit: 9 options (1 to 9). Each later digit: 10 options.`,
+            `$${f.join(" \\times ")} = ${fmt(total)}$.`,
+          ],
+        };
+      }
+      if (form === "plate") {
+        const L = rng.int(1, 3), D = rng.int(2, 3);
+        const f = [...Array(L).fill(26), ...Array(D).fill(10)];
+        const total = f.reduce((a, b) => a * b, 1);
+        return {
+          prompt: `A license plate is ${L} letter${L > 1 ? "s" : ""} (A to Z) followed by ${D} digits. How many plates are possible?`,
+          answer: F(total), params: { factors: f },
+          solution: [`Each letter has 26 options and each digit 10.`, `$26^{${L}} \\times 10^{${D}} = ${fmt(total)}$.`],
+        };
+      }
+      if (form === "password") {
+        const k = rng.int(3, 5), letters = rng.pick([26, 52]);
+        const f = [letters, ...Array(k - 1).fill(10)];
+        const total = f.reduce((a, b) => a * b, 1);
+        return {
+          prompt: `A ${k}-character code starts with a ${letters === 26 ? "lowercase letter" : "letter (upper or lower case)"} and the rest are digits. How many codes are possible?`,
+          answer: F(total), params: { factors: f },
+          solution: [`First character: ${letters} options. Each of the other ${k - 1}: 10 options.`, `$${letters} \\times 10^{${k - 1}} = ${fmt(total)}$.`],
+        };
+      }
+      const f = Array.from({ length: 4 }, () => rng.int(2, 6));
       const total = f.reduce((a, b) => a * b, 1);
       return {
-        prompt: `How many ${k}-digit numbers are there? (The first digit can't be 0.)`,
+        prompt: rng.pick([
+          `A burger is 1 of ${f[0]} buns, 1 of ${f[1]} patties, 1 of ${f[2]} sauces and 1 of ${f[3]} sides. How many burgers?`,
+          `A character has 1 of ${f[0]} hairstyles, ${f[1]} faces, ${f[2]} outfits and ${f[3]} hats. How many looks?`,
+          `A build picks 1 of ${f[0]} OSes, ${f[1]} browsers, ${f[2]} screen sizes and ${f[3]} languages. How many test setups?`,
+        ]),
         answer: F(total), params: { factors: f },
-        solution: [
-          `First digit: 9 options (1 to 9). Each later digit: 10 options.`,
-          `$${f.join(" \\times ")} = ${fmt(total)}$.`,
-        ],
+        solution: [`Four independent choices multiply.`, `$${f.join(" \\times ")} = ${fmt(total)}$.`],
       };
     },
   },
@@ -137,12 +174,14 @@ export const countingSkills = [
           solution: [`Each of ${k} positions has 2 options.`, `$2^{${k}} = ${fmt(total)}$.`],
         };
       }
-      const [n, k] = tier === 1 ? [rng.int(3, 4), 2] : tier === 2 ? [rng.int(3, 5), 3] : [rng.int(3, 6), rng.int(3, 4)];
+      const [n, k] = tier === 1 ? [rng.int(3, 6), 2] : tier === 2 ? [rng.int(3, 7), 3] : [rng.int(3, 7), rng.int(3, 4)];
       const total = n ** k;
       return {
         prompt: rng.pick([
           `How many ${k}-character strings can be made from ${n} different symbols if repeats are allowed?`,
           `A lock has ${k} dials, each with ${n} symbols. How many combinations does it have?`,
+          `A ${k}-digit PIN only uses the digits 1 to ${n}, and digits can repeat. How many PINs are there?`,
+          `You roll a ${n}-sided die ${k} times and write down the sequence. How many sequences are possible?`,
         ]),
         answer: F(total), params: { n, k },
         solution: [`$${k}$ positions, each with $${n}$ options.`, `$${n}^{${k}} = ${fmt(total)}$.`],
@@ -167,19 +206,22 @@ export const countingSkills = [
     },
     gen(rng, tier) {
       let n, k;
-      if (tier === 1) [n, k] = [rng.int(3, 6), 2];
-      else if (tier === 2) [n, k] = [rng.int(4, 7), 3];
-      else if (rng.next() < 0.5) { n = rng.int(4, 6); k = n; }
-      else [n, k] = [rng.int(6, 8), rng.int(3, 4)];
+      if (tier === 1) [n, k] = [rng.int(3, 9), 2];
+      else if (tier === 2) [n, k] = [rng.int(4, 9), 3];
+      else if (rng.next() < 0.4) { n = rng.int(4, 8); k = n; }
+      else [n, k] = [rng.int(6, 10), rng.int(3, 4)];
       const total = nPr(n, k);
       const terms = Array.from({ length: k }, (_, i) => n - i);
       const prompt = k === n
         ? rng.pick([
             `In how many orders can ${n} different books be placed on a shelf?`,
             `In how many ways can ${n} people stand in a line?`,
+            `A playlist has ${n} songs. How many different shuffle orders are there?`,
           ])
         : rng.pick([
             `${n} runners race. In how many ways can the top ${k} places be filled?`,
+            `${k} people walk into a room with ${n} numbered chairs and each takes a different chair. How many seatings are possible?`,
+            `A playlist plays ${k} of your ${n} favorite songs in order, with no repeats. How many playlists are possible?`,
             `A club of ${n} members elects ${k === 2 ? "a president and a vice president" : `${k} different officers (president, VP, treasurer${k > 3 ? ", secretary" : ""})`}. How many outcomes?`,
           ]);
       return {
@@ -209,17 +251,20 @@ export const countingSkills = [
     },
     gen(rng, tier) {
       let n, k;
-      if (tier === 1) [n, k] = [rng.int(4, 7), 2];
-      else if (tier === 2) [n, k] = [rng.int(5, 8), 3];
-      else [n, k] = [rng.int(7, 10), rng.pick([3, 4])];
+      if (tier === 1) [n, k] = [rng.int(4, 12), 2];
+      else if (tier === 2) [n, k] = [rng.int(5, 10), 3];
+      else [n, k] = [rng.int(7, 12), rng.pick([3, 4])];
       const total = nCr(n, k);
       const top = Array.from({ length: k }, (_, i) => n - i).join(" \\cdot ");
+      const prompts = [
+        `How many ${k}-person committees can be chosen from ${n} people?`,
+        `A pizza place has ${n} toppings. How many pizzas have exactly ${k} different toppings?`,
+        `How many ${k}-element subsets does a set of ${n} elements have?`,
+        `You pick ${k} of ${n} elective courses. How many different sets of courses could you take?`,
+      ];
+      if (k === 2) prompts.push(`${n} people each shake hands once with everyone else. How many handshakes is that?`);
       return {
-        prompt: rng.pick([
-          `How many ${k}-person committees can be chosen from ${n} people?`,
-          `A pizza place has ${n} toppings. How many pizzas have exactly ${k} different toppings?`,
-          `How many ${k}-element subsets does a set of ${n} elements have?`,
-        ]),
+        prompt: rng.pick(prompts),
         answer: F(total), params: { n, k },
         solution: [
           `Order doesn't matter, so divide the ordered count by $${k}!$.`,
@@ -300,9 +345,12 @@ export const countingSkills = [
     },
     gen(rng, tier) {
       const words = {
-        1: ["BOOK", "MOON", "TREE", "LOOP", "SEEN", "DOOR"],
-        2: ["LEVEL", "PIZZA", "BANANA", "PEPPER", "APPLE", "COFFEE"],
-        3: ["LETTER", "SUCCESS", "BALLOON", "ADDRESS", "COOKIE", "MAMMAL"],
+        1: ["BOOK", "MOON", "TREE", "LOOP", "SEEN", "DOOR", "NOON", "DEED", "FOOD", "POOL", "KEEP", "BEEF", "COOL", "ROOF",
+          "SEED", "PEEL", "HOOK", "ZOOM", "WEEK", "TEEN", "TOOL", "ROOT", "GOOD", "BALL", "BUZZ", "JAZZ", "EGG", "ADD", "ODD", "TOO"],
+        2: ["LEVEL", "PIZZA", "BANANA", "PEPPER", "APPLE", "COFFEE", "LLAMA", "HAPPY", "PUPPY", "SLEEP", "GEESE", "RADAR",
+          "CIVIC", "KAYAK", "SUMMER", "BUTTER", "CHEESE", "GOOGLE", "PAPAYA", "COMMA", "ALPACA", "TATTOO", "BOOKS", "ARRAY"],
+        3: ["LETTER", "SUCCESS", "BALLOON", "ADDRESS", "COOKIE", "MAMMAL", "TOMORROW", "COCONUT", "BUBBLE", "TOFFEE", "REFEREE",
+          "ACCESS", "STRESS", "INNING", "CANNON", "ASSESS", "BOOKCASE", "COMMIT", "GORILLA", "PARALLEL"],
       }[tier];
       const w = rng.pick(words);
       const counts = {};

@@ -240,6 +240,55 @@ test("bots finish runs; strong players win more than weak ones", () => {
   console.log(`# win rate over 60 runs: 90% accuracy ${strongWins}/60, 40% accuracy ${weakWins}/60`);
 });
 
+test("long runs: three floors, a new map and a different Paradox each floor", () => {
+  let wins = 0;
+  for (let i = 0; i < 20; i++) {
+    const profile = M.newProfile();
+    let run = G.newRun(profile, 300 + i, { mode: "long" });
+    const bot = makeRng(i);
+    const maps = new Set([JSON.stringify(run.map)]);
+    while (run.phase !== "over") {
+      if (run.phase === "map") G.enterNode(profile, run, bot.pick(reachable(run.map, run.at)));
+      else if (run.phase === "fight") {
+        if (run.fight.showPrimer) G.dismissPrimer(profile, run);
+        else if (run.fight.feedback) G.continueFight(profile, run);
+        else G.submitAnswer(profile, run, correctAnswer(run), null);
+      } else if (run.phase === "reward") {
+        if (run.reward.kind === "boss") {
+          assert.equal(run.at, null, "a new floor starts at the top of a fresh map");
+          maps.add(JSON.stringify(run.map));
+        }
+        G.chooseReward(profile, run, 0);
+      } else if (run.phase === "rest") G.leaveRest(run);
+      run = JSON.parse(JSON.stringify(run)); // survives save and load between every step
+    }
+    assert.equal(run.result.floors, 3);
+    if (run.result.won) {
+      wins += 1;
+      assert.equal(run.result.floor, 3);
+      assert.equal(run.bossesBeaten.length, 3);
+      assert.equal(new Set(run.bossesBeaten).size, 3, "no Paradox twice in one run");
+      assert.equal(maps.size, 3);
+      assert.equal(profile.longRunsWon, 1);
+    }
+  }
+  assert.ok(wins >= 18, `a perfect player should win long runs, won ${wins}/20`);
+});
+
+test("a skill doesn't repeat any of its recent questions", () => {
+  const profile = M.newProfile();
+  const rng = makeRng(5);
+  for (const id of ["c.perm", "st.mean", "p.coins", "rf.compose"]) {
+    const keys = [];
+    for (let i = 0; i < G.RECENT_KEEP; i++) {
+      const seed = G.freshSeed(profile, rng, id, 2);
+      keys.push(G.problemKey(SKILL_BY_ID[id].gen(makeRng(seed), 2)));
+    }
+    assert.equal(new Set(keys).size, keys.length, `${id} repeated a question`);
+    assert.deepEqual(profile.recent[id], keys);
+  }
+});
+
 test("saving and loading mid-run gives the identical run", () => {
   for (let i = 0; i < 10; i++) {
     const a = playRun(M.newProfile(), 77 + i, 0.75, i, false);

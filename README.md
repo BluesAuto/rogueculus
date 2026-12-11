@@ -6,7 +6,7 @@ The game drills fluency: problems you can do in your head in 10 to 30 seconds. A
 
 ## Play
 
-Open the GitHub Pages link on your phone in Chrome, then use the menu: **Add to Home screen** (or **Install app**). After the first load it works with no signal.
+Open the GitHub Pages link on your phone in Chrome, then use the menu: **Add to Home screen** (or **Install app**). After the first load it works with no signal. A normal run takes about 6 minutes; **Long run** on the title screen is three floors and three Paradoxes, about 18 minutes.
 
 ## Run locally
 

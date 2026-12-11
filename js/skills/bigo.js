@@ -93,9 +93,21 @@ export const bigoSkills = [
     },
     gen(rng, tier) {
       if (tier === 1) {
-        const k = rng.int(2, 10), n = 2 ** k;
+        if (rng.next() < 0.3) {
+          const b = rng.pick([3, 10]), k = rng.int(1, b === 3 ? 6 : 4), n = b ** k;
+          return {
+            prompt: `What is $\\log_{${b}} ${n}$?`,
+            answer: F(k), params: { form: "log", n, base: b },
+            solution: [`$${b}^{${k}} = ${n}$.`, `So $\\log_{${b}} ${n} = ${k}$.`],
+          };
+        }
+        const k = rng.int(2, 12), n = 2 ** k;
         return {
-          prompt: rng.pick([`What is $\\log_2 ${n}$?`, `How many times must you halve ${n} to reach 1?`]),
+          prompt: rng.pick([
+            `What is $\\log_2 ${n}$?`,
+            `How many times must you halve ${n} to reach 1?`,
+            `A tournament starts with ${n} players and each round knocks out half. How many rounds until one is left?`,
+          ]),
           answer: F(k), params: { form: "log", n },
           solution: [`$2^{${k}} = ${n}$.`, `So $\\log_2 ${n} = ${k}$.`],
         };

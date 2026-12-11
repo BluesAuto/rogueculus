@@ -59,6 +59,19 @@ export const verifiers = {
   "c.anagram": (p) => F(new Set(permutationsOf(p.word)).size),
   "p.basic": (p) => {
     if (p.form === "bag") return ratio(p.r, p.r + p.b);
+    if (p.form === "card") {
+      const deck = range(1, 13).flatMap((rank) => ["S", "H", "D", "C"].map((suit) => ({ rank, suit })));
+      const red = (c) => c.suit === "H" || c.suit === "D", face = (c) => c.rank >= 11;
+      const test = {
+        heart: (c) => c.suit === "H", face, ace: (c) => c.rank === 1, red, redface: (c) => red(c) && face(c),
+        number: (c) => c.rank >= 2 && c.rank <= 10, spadeace: (c) => c.suit === "S" || c.rank === 1,
+        blackking: (c) => !red(c) && c.rank === 13, low: (c) => c.rank >= 2 && c.rank <= 4, notheart: (c) => c.suit !== "H",
+      }[p.key];
+      return ratio(deck.filter(test).length, 52);
+    }
+    if (p.form === "diff-eq") return ratio(dice2().filter(([a, b]) => Math.abs(a - b) === p.d).length, 36);
+    if (p.form === "max-le") return ratio(dice2().filter(([a, b]) => Math.max(a, b) <= p.m).length, 36);
+    if (p.form === "sum-le") return ratio(dice2().filter(([a, b]) => a + b <= p.s).length, 36);
     if (p.form === "die-gt") return ratio(range(1, 6).filter((x) => x > p.k).length, 6);
     const all = dice2();
     if (p.form === "sum-eq") return ratio(all.filter(([a, b]) => a + b === p.s).length, 36);
@@ -76,10 +89,11 @@ export const verifiers = {
   "p.complement": (p) => {
     if (p.form === "coins") return ratio((1 << p.n) - 1, 1 << p.n);
     let outcomes = [[]];
-    for (let i = 0; i < p.n; i++) outcomes = outcomes.flatMap((o) => range(1, 6).map((d) => [...o, d]));
+    for (let i = 0; i < p.n; i++) outcomes = outcomes.flatMap((o) => range(1, p.sides ?? 6).map((d) => [...o, d]));
     return ratio(outcomes.filter((o) => o.includes(p.face)).length, outcomes.length);
   },
   "p.indep": (p) => {
+    if (p.form === "dice-pair") return ratio(dice2().filter(([x, y]) => x <= p.a && y >= p.b).length, 36);
     if (p.form === "coin-die") {
       let fav = 0;
       for (const coin of ["H", "T"]) for (const d of range(1, 6)) if (coin === "H" && d <= p.k) fav++;
@@ -106,6 +120,7 @@ export const verifiers = {
   },
   "p.expect": (p) => {
     if (p.form === "die") return range(1, p.n).reduce((s, x) => s.add(F(x)), F(0)).div(F(p.n));
+    if (p.form === "values") return p.values.reduce((s, x) => s.add(F(x)), F(0)).div(F(p.values.length));
     const pr = parseF(p.p);
     if (p.form === "game") {
       // Spin a wheel with den slots, num of them winning.
@@ -126,6 +141,20 @@ export const verifiers = {
     return e;
   },
   "p.cond": (p) => {
+    if (p.form === "die-facts") {
+      const holds = (key, x) => ({ even: x % 2 === 0, odd: x % 2 === 1, prime: x === 2 || x === 3 || x === 5 })[key]
+        ?? (key.startsWith("gt") ? x > Number(key.slice(2)) : x <= Number(key.slice(2)));
+      const B = range(1, 6).filter((x) => holds(p.given, x));
+      return ratio(B.filter((x) => holds(p.want, x)).length, B.length);
+    }
+    if (p.form === "given-sum") {
+      const B = dice2().filter(([a, b]) => a + b === p.s);
+      return ratio(B.filter(([a, b]) => a === p.face || b === p.face).length, B.length);
+    }
+    if (p.form === "ge-double") {
+      const B = dice2().filter(([a, b]) => a + b >= p.s);
+      return ratio(B.filter(([a, b]) => a === b).length, B.length);
+    }
     if (p.form === "die") {
       const B = range(1, 6).filter((x) => (p.parity === "even" ? x % 2 === 0 : x % 2 === 1));
       return ratio(B.filter((x) => x > p.k).length, B.length);
@@ -194,6 +223,8 @@ Object.assign(verifiers, {
     const n = p.form === "powerproduct" ? p.m * p.n : p.n;
     let c = 0;
     for (let mask = 0; mask < 1 << n; mask++) {
+      const has1 = (mask & 1) !== 0, has2 = (mask & 2) !== 0;
+      if (p.form === "rule" && !({ both: has1 && has2, neither: !has1 && !has2, either: has1 || has2 })[p.rule]) continue;
       if (p.form === "contains" && !(mask & 1)) continue;
       if (p.form === "contains" && p.fixedOut && mask & 2) continue;
       c++;
@@ -280,7 +311,7 @@ const LNF = {
 
 Object.assign(verifiers, {
   "b.log": (p) => {
-    if (p.form === "log") { let k = 0; for (let m = p.n; m > 1; m /= 2) k++; return F(k); }
+    if (p.form === "log") { let k = 0; for (let m = p.n; m > 1; m /= p.base ?? 2) k++; return F(k); }
     if (p.form === "bits") return F(p.n.toString(2).length);
     let worst = 0;
     for (let target = 0; target < p.n; target++) {
@@ -716,6 +747,7 @@ Object.assign(verifiers, {
     if (p.form === "double") { const f = (n) => { calls++; return n === 0 ? 1 : f(n - 1) + f(n - 1); }; f(p.N); }
     if (p.form === "halve") { const f = (n) => { calls++; return n === 0 ? 0 : 1 + f(Math.floor(n / 2)); }; f(p.N); }
     if (p.form === "fib") { const f = (n) => { calls++; return n <= 1 ? n : f(n - 1) + f(n - 2); }; f(p.N); }
+    if (p.form === "trib") { const f = (n) => { calls++; return n <= 2 ? 1 : f(n - 1) + f(n - 2) + f(n - 3); }; f(p.N); }
     if (p.form === "repeat") { const f = (n) => { if (n === p.K) hits++; return n <= 1 ? n : f(n - 1) + f(n - 2); }; f(p.N); return F(hits); }
     if (p.form === "memo") {
       const memo = new Map();

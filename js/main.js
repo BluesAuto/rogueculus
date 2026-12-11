@@ -31,7 +31,6 @@ const lessonAt = {}; // skill id -> which worked-example step the lesson is show
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// Text with $...$ math segments rendered by KaTeX.
 // Render $...$ as KaTeX. Punctuation right after a formula is kept on the same
 // line as it, so a "?" never wraps onto a line of its own.
 function texText(text, plain) {
@@ -150,10 +149,11 @@ function titleScreen() {
     <h1>Rogueculus</h1>
     <p class="tagline">Descend the library. Defeat the Fallacies.</p>
     <p class="muted small">${TOPICS.map((t) => esc(t.name)).join(" · ")}</p>
-    <p class="muted small">Runs: ${profile.runsCompleted} · Wins: ${profile.runsWon}</p>
+    <p class="muted small">Runs: ${profile.runsCompleted} · Wins: ${profile.runsWon}${profile.longRunsWon ? ` · Long-run wins: ${profile.longRunsWon}` : ""}</p>
     <div class="menu">
-      ${hasRun ? `<button class="primary" data-act="continue">Continue run</button>` : ""}
+      ${hasRun ? `<button class="primary" data-act="continue">Continue ${run.floors > 1 ? `long run (floor ${run.floor} of ${run.floors})` : "run"}</button>` : ""}
       ${hasRun ? confirmButton("newrun", "New run (abandons current)", "Tap again to abandon and start over", "") : `<button class="primary" data-act="newrun">New run</button>`}
+      ${hasRun ? confirmButton("newlong", `Long run: ${G.LONG_FLOORS} floors (abandons current)`, "Tap again to abandon and start a long run", "") : `<button data-act="newlong">Long run: ${G.LONG_FLOORS} floors, ${G.LONG_FLOORS} Paradoxes</button>`}
       <button data-act="library">Notes</button>
       <button data-act="screen" data-to="stats">Mastery</button>
       <button data-act="screen" data-to="settings">Settings and backup</button>
@@ -194,6 +194,7 @@ function mapScreen() {
   }
   return `
     ${hud()}
+    ${run.floors > 1 ? `<p class="floor center">Floor ${run.floor} of ${run.floors}${run.floor === run.floors ? " · charged hits come faster here" : ""}</p>` : ""}
     <p class="muted small center">Pick your next room. Glowing rooms are reachable.</p>
     <div class="map-wrap"><svg class="map" viewBox="0 0 ${W} ${H}">${edges}${nodes}</svg></div>
     <div class="legend"><span>⚔ Fallacy</span><span>☠ Elite</span><span>✚ Rest</span><span>❖ Cache</span><span>♛ Paradox</span></div>
@@ -365,7 +366,12 @@ function fightScreen() {
 }
 
 function rewardScreen() {
-  const title = { fight: "The Fallacy dissolves. A page remains.", elite: "The Elite falls (+3 max HP). Choose a page.", cache: "A forgotten cache of pages." }[run.reward.kind];
+  const title = {
+    fight: "The Fallacy dissolves. A page remains.",
+    elite: "The Elite falls (+3 max HP). Choose a page.",
+    cache: "A forgotten cache of pages.",
+    boss: `The Paradox unravels. You recover ${run.reward.healed} HP and descend to floor ${run.floor} of ${run.floors}. Take a page for the way down.`,
+  }[run.reward.kind];
   const opts = run.reward.options.map((o, i) => {
     if (o.kind === "lemma") return `<button class="reward" data-act="reward" data-i="${i}"><strong>${esc(LEMMAS[o.id].name)}</strong><span class="small">${esc(LEMMAS[o.id].text)}</span></button>`;
     if (o.kind === "heal") return `<button class="reward" data-act="reward" data-i="${i}"><strong>Patch</strong><span class="small">Heal ${o.amount} HP.</span></button>`;
@@ -385,11 +391,12 @@ function overScreen() {
   const mins = Math.floor(r.durationMs / 60000), secs = Math.round((r.durationMs % 60000) / 1000);
   return `
   <div class="card stack center">
-    <h2>${r.won ? "The Paradox unravels." : "You fall in the stacks."}</h2>
-    <p>${r.won ? "Run won." : "Run lost."} ${r.correct} of ${total} answered correctly (${pct}%) in ${mins}m ${secs}s.</p>
+    <h2>${r.won ? (r.floors > 1 ? `All ${r.floors} Paradoxes unravel.` : "The Paradox unravels.") : "You fall in the stacks."}</h2>
+    <p>${r.floors > 1 ? (r.won ? "Long run won." : `Long run lost on floor ${r.floor} of ${r.floors}.`) : r.won ? "Run won." : "Run lost."} ${r.correct} of ${total} answered correctly (${pct}%) in ${mins}m ${secs}s.</p>
     ${r.lemmas.length ? `<p class="muted small">Pages: ${r.lemmas.map((id) => esc(LEMMAS[id].name)).join(", ")}</p>` : ""}
     <p class="muted small">Your mastery is saved. Skills you missed will come up more next run.</p>
     <button class="primary" data-act="newrun">New run</button>
+    <button data-act="newlong">Long run: ${G.LONG_FLOORS} floors</button>
     <button data-act="screen" data-to="stats">Mastery</button>
     <button class="ghost" data-act="screen" data-to="title">Menu</button>
   </div>`;
@@ -488,9 +495,9 @@ function flash(selector, cls) {
 
 // ---------- actions ----------
 
-function startNewRun() {
+function startNewRun(mode = "short") {
   if (run && run.phase !== "over") G.abandonRun(profile, run);
-  run = G.newRun(profile);
+  run = G.newRun(profile, undefined, { mode });
   typed = "";
   shownAt = null;
   screen = "run";
@@ -527,11 +534,13 @@ const actions = {
   back: () => { screen = "title"; exportText = ""; },
   continue: () => { screen = "run"; },
   newrun: () => startNewRun(),
+  newlong: () => startNewRun("long"),
   install: async () => { if (installPrompt) { installPrompt.prompt(); installPrompt = null; } },
   confirm: (d) => {
     if (armed !== d.id) { armed = d.id; return; }
     armed = null;
     if (d.id === "newrun") startNewRun();
+    if (d.id === "newlong") startNewRun("long");
     if (d.id === "abandon") { G.abandonRun(profile, run); persist(); }
     if (d.id === "wipe") { S.wipe(); profile = M.newProfile(); run = null; screen = "title"; toast("Progress erased."); }
   },

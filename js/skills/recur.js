@@ -204,15 +204,19 @@ export const recurSkills = [
     },
     gen(rng, tier) {
       if (tier === 1) {
-        if (rng.next() < 0.5) {
-          const n = rng.int(4, 9), w = stairWays(n, [1, 2]);
+        if (rng.next() < 0.55) {
+          const n = rng.int(3, 12), w = stairWays(n, [1, 2]);
           return {
-            prompt: `How many ways can you climb ${n} stairs taking 1 or 2 steps at a time?`,
+            prompt: rng.pick([
+              `How many ways can you climb ${n} stairs taking 1 or 2 steps at a time?`,
+              `In how many ways can you write ${n} as an ordered sum of 1s and 2s? (1 + 2 and 2 + 1 count as different.)`,
+              `A frog climbs a ladder with ${n} rungs, jumping up 1 or 2 rungs at a time. In how many ways can it reach the top rung?`,
+            ]),
             answer: F(w[n]), params: { form: "stairs", n, steps: [1, 2] },
             solution: [`$W(n) = W(n-1) + W(n-2)$: the last move is 1 or 2 steps.`, `$W(1), W(2), \\ldots = ${w.slice(1).join(", ")}$.`],
           };
         }
-        const n = rng.int(3, 8), w = stairWays(n, [1, 2]);
+        const n = rng.int(3, 10), w = stairWays(n, [1, 2]);
         return {
           prompt: `How many ways can you tile a 2 × ${n} strip with 2 × 1 dominoes?`,
           answer: F(w[n]), params: { form: "domino", n },
@@ -221,17 +225,23 @@ export const recurSkills = [
       }
       if (tier === 2) {
         if (rng.next() < 0.5) {
-          const n = rng.int(4, 9), ans = fib(n + 2);
+          const n = rng.int(3, 12), ans = fib(n + 2);
           const seq = Array.from({ length: n }, (_, i) => fib(i + 3));
           return {
-            prompt: `How many binary strings of length ${n} have no two 1s next to each other?`,
+            prompt: rng.pick([
+              `How many binary strings of length ${n} have no two 1s next to each other?`,
+              `A row has ${n} seats. In how many ways can you choose which seats are taken so that no two taken seats are side by side? (Taking none counts.)`,
+            ]),
             answer: F(ans), params: { form: "no11", n },
             solution: [`A valid string ends in 0 (any valid string of length $n - 1$, then 0) or in 01 (any valid string of length $n - 2$, then 01).`, `So $S(n) = S(n-1) + S(n-2)$ with $S(1) = 2$, $S(2) = 3$: ${seq.join(", ")}.`],
           };
         }
-        const n = rng.int(4, 7), w = stairWays(n, [1, 2, 3]);
+        const n = rng.int(4, 10), w = stairWays(n, [1, 2, 3]);
         return {
-          prompt: `How many ways can you climb ${n} stairs taking 1, 2 or 3 steps at a time?`,
+          prompt: rng.pick([
+            `How many ways can you climb ${n} stairs taking 1, 2 or 3 steps at a time?`,
+            `In how many ways can you write ${n} as an ordered sum of 1s, 2s and 3s?`,
+          ]),
           answer: F(w[n]), params: { form: "stairs", n, steps: [1, 2, 3] },
           solution: [`$W(n) = W(n-1) + W(n-2) + W(n-3)$, with $W(0) = 1$.`, `$W(1), W(2), \\ldots = ${w.slice(1).join(", ")}$.`],
         };
@@ -284,15 +294,16 @@ export const recurSkills = [
       const FIB = "def fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)";
       if (tier === 1) {
         if (rng.next() < 0.5) {
-          const N = rng.int(2, 5), ans = 2 ** (N + 1) - 1;
+          const N = rng.int(2, 7), ans = 2 ** (N + 1) - 1;
+          const name = rng.pick(["f", "grow", "split"]);
           return {
-            prompt: `How many calls does f(${N}) make in total, counting the first one?`,
-            code: "def f(n):\n    if n == 0:\n        return 1\n    return f(n - 1) + f(n - 1)",
+            prompt: `How many calls does ${name}(${N}) make in total, counting the first one?`,
+            code: `def ${name}(n):\n    if n == 0:\n        return 1\n    return ${name}(n - 1) + ${name}(n - 1)`,
             answer: F(ans), params: { form: "double", N },
             solution: [`Each call makes 2 more, so the calls form a full binary tree with levels $1, 2, 4, \\ldots, 2^{${N}}$.`, `Total: $2^{${N + 1}} - 1 = ${ans}$.`],
           };
         }
-        const N = rng.pick([8, 16, 20, 32, 50, 100, 1000]);
+        const N = rng.pick([rng.int(5, 40), rng.int(41, 200), rng.pick([256, 500, 1000, 1024])]);
         const chain = [];
         for (let m = N; m > 0; m = Math.floor(m / 2)) chain.push(m);
         chain.push(0);
@@ -304,11 +315,25 @@ export const recurSkills = [
         };
       }
       if (tier === 2) {
-        const N = rng.int(4, 8);
+        if (rng.next() < 0.35) {
+          const N = rng.int(3, 6);
+          const C = [1, 1, 1];
+          for (let i = 3; i <= N; i++) C.push(1 + C[i - 1] + C[i - 2] + C[i - 3]);
+          return {
+            prompt: `How many calls does trib(${N}) make in total, counting the first one?`,
+            code: "def trib(n):\n    if n <= 2:\n        return 1\n    return trib(n - 1) + trib(n - 2) + trib(n - 3)",
+            answer: F(C[N]), params: { form: "trib", N },
+            solution: [`$C(n) = 1 + C(n-1) + C(n-2) + C(n-3)$, with $C(0) = C(1) = C(2) = 1$.`, `$C(3), C(4), \\ldots = ${C.slice(3).join(", ")}$.`],
+          };
+        }
+        const N = rng.int(3, 10);
         const C = [1, 1];
         for (let i = 2; i <= N; i++) C.push(1 + C[i - 1] + C[i - 2]);
         return {
-          prompt: `How many calls does fib(${N}) make in total, counting the first one?`,
+          prompt: rng.pick([
+            `How many calls does fib(${N}) make in total, counting the first one?`,
+            `Running fib(${N}) below, how many times is fib called in all?`,
+          ]),
           code: FIB, answer: F(C[N]), params: { form: "fib", N },
           solution: [`$C(n) = 1 + C(n-1) + C(n-2)$ with $C(0) = C(1) = 1$.`, `$C(2), C(3), \\ldots = ${C.slice(2).join(", ")}$.`],
         };

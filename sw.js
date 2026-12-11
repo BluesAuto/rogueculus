@@ -6,7 +6,7 @@
 // this list and bumps VERSION so phones fetch the new files.
 // tests/offline.test.js fails if a game file is missing from this list.
 
-const VERSION = "v10";
+const VERSION = "v11";
 const CACHE = `rogueculus-${VERSION}`;
 
 const PRECACHE = [

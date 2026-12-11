@@ -33,7 +33,8 @@ export function save(profile, run) {
 }
 
 export function exportCode(profile, run) {
-  const json = JSON.stringify({ app: "rogueculus", v: 1, profile, run });
+  const { recent, ...rest } = profile; // recent questions aren't worth the length
+  const json = JSON.stringify({ app: "rogueculus", v: 1, profile: rest, run });
   return btoa(String.fromCharCode(...new TextEncoder().encode(json)));
 }
 

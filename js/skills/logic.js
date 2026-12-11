@@ -169,10 +169,16 @@ export const logicSkills = [
     gen(rng, tier) {
       const letters = ["a", "b", "c", "d", "e", "f", "g"];
       if (tier === 1) {
-        const n = rng.int(2, 6);
-        const S = letters.slice(0, n);
+        const n = rng.int(2, 7);
+        const S = rng.pick([letters.slice(0, n), Array.from({ length: n }, (_, i) => i + 1), Array.from({ length: n }, (_, i) => 2 * i + 2)]);
+        const items = ["cheese", "ham", "olives", "onion", "pineapple", "mushroom", "bacon", "pepper"];
         return {
-          prompt: `How many subsets does $\\{${S.join(",")}\\}$ have? (Count $\\varnothing$ and the set itself.)`,
+          prompt: rng.pick([
+            `How many subsets does $\\{${S.join(",")}\\}$ have? (Count $\\varnothing$ and the set itself.)`,
+            `What is $|\\mathcal{P}(S)|$ for $S = \\{${S.join(",")}\\}$?`,
+            `A pizza can have any combination of these ${n} toppings, including none: ${items.slice(0, n).join(", ")}. How many different pizzas is that?`,
+            `A panel has ${n} switches, each on or off. How many on/off patterns are there?`,
+          ]),
           answer: F(2 ** n), params: { form: "power", n },
           solution: [`Each of the ${n} elements is in or out.`, `$2^{${n}} = ${2 ** n}$.`],
         };
@@ -194,7 +200,20 @@ export const logicSkills = [
         };
       }
       if (rng.next() < 0.5) {
-        const n = rng.int(4, 8);
+        const n = rng.int(4, 9);
+        const rule = rng.pick(["both", "neither", "either"]);
+        const ans = rule === "either" ? 2 ** n - 2 ** (n - 2) : 2 ** (n - 2);
+        const text = { both: "contain both 1 and 2", neither: "contain neither 1 nor 2", either: "contain 1 or 2 (or both)" }[rule];
+        return {
+          prompt: `How many subsets of $\\{1,\\dots,${n}\\}$ ${text}?`,
+          answer: F(ans), params: { form: "rule", n, rule },
+          solution: rule === "either"
+            ? [`Count the opposite: subsets with neither 1 nor 2 number $2^{${n - 2}}$.`, `$2^{${n}} - 2^{${n - 2}} = ${ans}$.`]
+            : [`1 and 2 are both forced ${rule === "both" ? "in" : "out"}. The other ${n - 2} elements are free.`, `$2^{${n - 2}} = ${ans}$.`],
+        };
+      }
+      if (rng.next() < 0.5) {
+        const n = rng.int(4, 9);
         return {
           prompt: `How many subsets of $\\{1,\\dots,${n}\\}$ contain 1 but not 2?`,
           answer: F(2 ** (n - 2)), params: { form: "contains", n, fixedIn: 1, fixedOut: 1 },
