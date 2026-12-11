@@ -32,7 +32,7 @@ export function newRun(profile, seed = newSeed()) {
     version: 1, seed, rngState: rng.getState(), map,
     at: null, path: [], hp: START_HP, maxHp: START_HP, lemmas: [],
     phase: "map", fight: null, reward: null, restHealed: 0,
-    retry: [], lastSkill: null, llnBonus: 0,
+    retry: [], lastSkill: null, llnBonus: 0, solved: [],
     stats: { correct: 0, wrong: 0, nodes: 0 },
     result: null, startedAt: Date.now(),
   };
@@ -131,6 +131,14 @@ export function reroll(profile, run) {
   return true;
 }
 
+// Heal the player, capped at max HP, and add what was healed to the feedback.
+function heal(run, fb, amount, note) {
+  const before = run.hp;
+  run.hp = Math.min(run.maxHp, run.hp + amount);
+  fb.healed += run.hp - before;
+  if (run.hp > before) fb.notes.push(`${note} +${run.hp - before} HP`);
+}
+
 function capHit(run, dmg) {
   return has(run, "independence") ? Math.min(dmg, 5) : dmg;
 }
@@ -160,6 +168,8 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     if (has(run, "modusponens") && skill.topic === "logic") { dmg += 3; fb.notes.push("Modus Ponens +3"); }
     if (has(run, "euclid") && skill.topic === "numtheory") { dmg += 3; fb.notes.push("Euclid +3"); }
     if (has(run, "divide") && skill.kind === "choice") { dmg += 4; fb.notes.push("Divide and Conquer +4"); }
+    run.solved ??= []; // runs saved before Update 5
+    if (has(run, "dynamic") && run.solved.includes(skill.id)) { dmg += 3; fb.notes.push("Dynamic Programming +3"); }
     if (run.llnBonus) { dmg += run.llnBonus; fb.notes.push(`Large Numbers +${run.llnBonus}`); }
     if (profile.settings.speedBonus && elapsedMs != null && !assisted) {
       if (st.bestMs != null && elapsedMs < st.bestMs) { dmg += 2; fb.notes.push("New personal best +2"); }
@@ -173,11 +183,10 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     if (assisted) { dmg = Math.ceil(dmg / 2); fb.notes.push("Used Notes: half damage, no mastery gain"); }
     if (has(run, "orthogonal") && skill.topic === "linalg" && !f.shielded) { f.shielded = true; fb.notes.push("Orthogonality: next charged hit cancelled"); }
     if (has(run, "lln") && skill.topic === "probability") run.llnBonus += 1;
-    if (has(run, "memoize") && st.box > M.MASTERED_BOX) { // was mastered before this answer
-      const before = run.hp;
-      run.hp = Math.min(run.maxHp, run.hp + 2);
-      fb.healed = run.hp - before;
-    }
+    if (has(run, "memoize") && st.box > M.MASTERED_BOX) heal(run, fb, 2, "Memoize"); // was mastered before this answer
+    if (has(run, "regression") && run.hp < run.maxHp / 3) heal(run, fb, 3, "Regression to the Mean");
+    if (f.inverseOwed) { heal(run, fb, f.inverseOwed, "Inverse Function"); f.inverseOwed = 0; }
+    if (!run.solved.includes(skill.id)) run.solved.push(skill.id);
     f.streak += 1;
     f.hp = Math.max(0, f.hp - dmg);
     fb.dealt = dmg;
@@ -189,6 +198,7 @@ export function submitAnswer(profile, run, input, elapsedMs = null) {
     run.hp = Math.max(0, run.hp - dmg);
     fb.taken = dmg;
     f.streak = 0;
+    if (has(run, "inverse") && !f.inverseUsed && dmg > 0) { f.inverseUsed = true; f.inverseOwed = dmg; fb.notes.push(`Inverse Function: your next correct answer heals ${dmg}`); }
     if (has(run, "bayes")) f.bayesArmed = true;
     if (has(run, "descent") && f.atk > 2) { f.atk -= 1; fb.notes.push(`Gradient Descent: enemy attack now ${f.atk}`); }
     run.retry.push({ id: skill.id, wait: RETRY_GAP });

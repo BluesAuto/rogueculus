@@ -10,6 +10,9 @@ import { linalgLessons } from "./linalg.js";
 import { numtheoryLessons } from "./numtheory.js";
 import { graphLessons } from "./graphs.js";
 import { calculusLessons } from "./calculus.js";
+import { statsLessons } from "./stats.js";
+import { recurLessons } from "./recur.js";
+import { relationsLessons } from "./relations.js";
 
 export const LESSONS = {
   ...foundationLessons,
@@ -21,4 +24,7 @@ export const LESSONS = {
   ...numtheoryLessons,
   ...graphLessons,
   ...calculusLessons,
+  ...statsLessons,
+  ...recurLessons,
+  ...relationsLessons,
 };

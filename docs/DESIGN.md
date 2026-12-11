@@ -39,7 +39,7 @@ Mastery is the only thing that carries over.
 - **Problem difficulty follows mastery** (box 0-1: tier 1, 2-3: tier 2, 4-5: tier 3). Rows and floors make enemies tougher, never the math.
 - Inside a topic, the next skill unlocks after 2 first-try correct answers on the skill before it.
 - A topic unlocks when the topic before it reaches 70% first-try accuracy over at least 8 attempts. A topic you've already practiced stays open even if the order changes later.
-- Order: **Foundations** first, then three tracks: Sets & logic → Counting → Probability (with Number theory branching off Sets & logic and Graphs off Counting), Big-O → Linear algebra, and Calculus for ML.
+- Order: **Foundations** first, then three tracks: Sets & logic → Counting → Probability → Statistics (with Number theory and Relations & functions branching off Sets & logic, and Graphs off Counting), Big-O → Linear algebra and Big-O → Recurrences, and Calculus for ML.
 - Mastering a skill (box 4+) can add Lemmas to the offer pool.
 
 ## Scope
@@ -48,6 +48,8 @@ Mastery is the only thing that carries over.
 - **Update 2 (10 Dec 2026)**: 6 topics, 37 skills. Added Foundations (fractions, order of operations, exponents, linear equations, percentages, binary/hex/two's complement, sums), Sets & logic, Big-O, and small-case linear algebra. 13 Fallacies and Elites, 4 Paradox bosses, 13 Lemmas. Expression answers. Small UI animations.
 - **Update 3 (10 Dec 2026)**: 9 topics, 52 skills. Notes button and library. Spacing by days. Added Number theory (mod, gcd/lcm, primes and divisors, powers mod m, modular inverses), Graphs (edge counting, degrees, shortest paths, BFS/DFS order, adjacency matrices, with drawn graphs) and Calculus for ML (power rule, product/quotient, chain rule and sigmoid, partial derivatives of a loss, gradient descent steps). 6 new Fallacies, 3 new Paradox bosses (Hilbert's Hotel, Braess's Paradox, Gabriel's Horn), 3 new Lemmas (Euclid's Algorithm, Shortest Path, Gradient Descent).
 - **Update 4 (11 Dec 2026)**: every worked example is now an animated lesson, and every concept has a "Where it's used" tip. See Lessons below.
+- **Update 5 (11 Dec 2026)**: 12 topics, 67 skills. Added Statistics (mean and median, variance and SD, z-scores and the 68-95-99.7 rule, Bayes with counts and rates, least-squares lines), Recurrences (unrolling, closed forms, counting stairs and strings, counting recursive calls with and without a memo, induction) and Relations & functions (counting functions, injections and surjections, composition and inverses, relation properties, equivalence classes, pigeonhole). Each skill has a verifier, an animated lesson and a tip. 6 new Fallacies, 3 new Paradox bosses (Simpson's Paradox, the Horse Paradox, Galileo's Paradox), 3 new Lemmas (Regression to the Mean, Dynamic Programming, Inverse Function). Multiple-choice answers made of words now stack in one column.
+- **Update 6 (suggested)**: Information theory (entropy, cross-entropy, Huffman codes).
 - **Next (suggested)**: a monthly Checkup run that samples every topic, and your own Fallacy illustrations.
 
 ## Motion

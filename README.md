@@ -1,6 +1,6 @@
 # Rogueculus
 
-An offline math roguelite for CS students. You descend a crumbling library of proofs and defeat **Fallacies** (the Off-by-One, the Gambler, the Commuter) by solving problems across nine topics: Foundations, Sets & logic, Counting, Probability, Number theory, Graphs, Big-O, Linear algebra, and Calculus for ML. Solving a problem is your attack. Between fights you collect **Lemmas** that bend the rules.
+An offline math roguelite for CS students. You descend a crumbling library of proofs and defeat **Fallacies** (the Off-by-One, the Gambler, the Commuter) by solving problems across twelve topics: Foundations, Sets & logic, Relations & functions, Counting, Probability, Statistics, Number theory, Graphs, Big-O, Recurrences, Linear algebra, and Calculus for ML. Solving a problem is your attack. Between fights you collect **Lemmas** that bend the rules.
 
 The game drills fluency: problems you can do in your head in 10 to 30 seconds. A miss shows a worked solution, the Notes button reopens a skill's worked example mid-fight, and a Leitner-box system brings weak skills back over the following days. See [docs/DESIGN.md](docs/DESIGN.md) for the design and [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind it.
 

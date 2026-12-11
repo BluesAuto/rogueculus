@@ -101,6 +101,38 @@ test("Shortest Path doubles the first hit; Gradient Descent wears down the enemy
   assert.ok(second.dealt < 12, "only the first correct answer is doubled");
 });
 
+test("Inverse Function, Regression to the Mean and Dynamic Programming", () => {
+  const profile = M.newProfile();
+  const run = G.newRun(profile, 99);
+  run.lemmas.push("inverse", "regression", "dynamic");
+  G.enterNode(profile, run, reachable(run.map, null)[0]);
+  G.dismissPrimer(profile, run);
+  const next = () => { G.continueFight(profile, run); if (run.fight.showPrimer) G.dismissPrimer(profile, run); };
+
+  // Inverse Function: the first miss is healed back by the next correct answer.
+  const miss = G.submitAnswer(profile, run, "-999", null);
+  assert.ok(miss.taken > 0);
+  next();
+  const undo = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.equal(undo.healed, miss.taken);
+  assert.equal(run.hp, run.maxHp);
+
+  // Dynamic Programming: +3 on a skill already solved this run.
+  next();
+  run.solved = [run.fight.problem.skillId];
+  run.hp = 10; // below a third of 34, so Regression to the Mean heals 3
+  const again = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.ok(again.notes.includes("Dynamic Programming +3"));
+  assert.equal(again.healed, 3);
+  assert.equal(run.hp, 10 + 3 - again.chargeTaken);
+
+  // A second miss in the same fight isn't undone.
+  if (run.fight.outcome) return;
+  next();
+  G.submitAnswer(profile, run, "-999", null);
+  assert.equal(run.fight.inverseOwed, 0);
+});
+
 test("skills unlock one at a time, topics at 70% over 8 attempts", () => {
   const p = M.newProfile();
   assert.deepEqual(M.unlockedSkills(p), ["f.order"], "only Foundations starts open");

@@ -32,16 +32,23 @@ const lessonAt = {}; // skill id -> which worked-example step the lesson is show
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Text with $...$ math segments rendered by KaTeX.
-function math(text) {
-  return String(text).split("$").map((part, i) =>
-    i % 2 ? window.katex.renderToString(part, { throwOnError: false }) : esc(part)).join("");
+// Render $...$ as KaTeX. Punctuation right after a formula is kept on the same
+// line as it, so a "?" never wraps onto a line of its own.
+function texText(text, plain) {
+  const parts = String(text).split("$");
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 0) { out += plain(parts[i]); continue; }
+    const glue = (parts[i + 1] ?? "").match(/^[?.,;:!)]+/)?.[0] ?? "";
+    if (glue) parts[i + 1] = parts[i + 1].slice(glue.length);
+    const tex = window.katex.renderToString(parts[i], { throwOnError: false });
+    out += glue ? `<span class="nobr">${tex}${esc(glue)}</span>` : tex;
+  }
+  return out;
 }
-
+const math = (text) => texText(text, esc);
 // Like math(), plus `code` spans. Used for the "Where it's used" tips.
-function rich(text) {
-  return String(text).split("$").map((part, i) =>
-    i % 2 ? window.katex.renderToString(part, { throwOnError: false }) : esc(part).replace(/`([^`]+)`/g, "<code>$1</code>")).join("");
-}
+const rich = (text) => texText(text, (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>"));
 
 function persist() {
   S.save(profile, run);
@@ -119,6 +126,13 @@ function portrait(enemyId) {
     graph: `<g stroke="${c}" stroke-width="6"><line x1="22" y1="26" x2="78" y2="26"/><line x1="22" y1="26" x2="50" y2="80"/><line x1="78" y1="26" x2="50" y2="80"/></g><circle cx="22" cy="26" r="16" fill="${c}"/><circle cx="78" cy="26" r="16" fill="${c}"/><circle cx="50" cy="66" r="30" fill="${c}"/>`,
     slope: `<path d="M4,94 C16,94 18,30 50,22 C70,17 84,14 96,12 L96,96 L4,96 Z" fill="${c}"/>`,
     horn: `<path d="M4,44 Q52,46 96,6 L96,94 Q52,54 4,56 Z" fill="${c}"/><ellipse cx="96" cy="50" rx="5" ry="44" fill="${c}" opacity="0.6"/>`,
+    bell: `<path d="M2,92 C26,92 34,14 50,14 C66,14 74,92 98,92 Z" fill="${c}"/>`,
+    bars: `<rect x="6" y="36" width="30" height="58" fill="${c}"/><rect x="36" y="12" width="28" height="82" fill="${c}"/><rect x="64" y="48" width="30" height="46" fill="${c}"/><g stroke="#1b1a24" stroke-width="2" opacity="0.3"><line x1="36" y1="36" x2="36" y2="94"/><line x1="64" y1="48" x2="64" y2="94"/></g>`,
+    stairs: `<polygon points="4,96 4,70 26,70 26,44 50,44 50,24 74,24 74,4 96,4 96,96" fill="${c}"/>`,
+    loop: `<path d="M50,10 A40,40 0 1,1 16,29" fill="none" stroke="${c}" stroke-width="14"/><polygon points="2,24 30,20 18,46" fill="${c}"/><circle cx="50" cy="50" r="26" fill="${c}" opacity="0.35"/>`,
+    domino: `<rect x="14" y="10" width="40" height="76" rx="6" fill="${c}" opacity="0.5" transform="rotate(-16 34 86)"/><rect x="26" y="8" width="50" height="88" rx="7" fill="${c}"/><line x1="30" y1="34" x2="72" y2="34" stroke="#1b1a24" stroke-width="2" opacity="0.35"/><g fill="#1b1a24" opacity="0.35"><circle cx="40" cy="21" r="4"/><circle cx="62" cy="21" r="4"/></g>`,
+    arrows: `<g stroke="${c}" stroke-width="5"><line x1="14" y1="20" x2="40" y2="34"/><line x1="14" y1="84" x2="40" y2="72"/></g><circle cx="14" cy="20" r="10" fill="${c}"/><circle cx="14" cy="84" r="10" fill="${c}"/><circle cx="56" cy="54" r="34" fill="${c}"/>`,
+    nested: `<circle cx="50" cy="50" r="46" fill="${c}" opacity="0.45"/><circle cx="50" cy="56" r="30" fill="${c}"/><g fill="${c}"><circle cx="20" cy="22" r="5"/><circle cx="80" cy="22" r="5"/><circle cx="50" cy="12" r="5"/></g>`,
     hotel: `<rect x="16" y="8" width="68" height="88" rx="5" fill="${c}"/><g fill="#1b1a24" opacity="0.35"><rect x="26" y="16" width="10" height="10"/><rect x="45" y="16" width="10" height="10"/><rect x="64" y="16" width="10" height="10"/><rect x="26" y="74" width="10" height="10"/><rect x="64" y="74" width="10" height="10"/></g>`,
   }[e.shape];
   const eyes = e.shape === "eye"
@@ -322,7 +336,6 @@ function feedbackCard() {
   if (fb.correct) {
     lines.push(`<div class="verdict good"><span class="check">✓</span> Correct. You deal ${fb.dealt}.</div>`);
     if (!/^-?\d+$/.test(String(fb.input)) && skill.kind !== "choice") lines.push(`<p class="small muted">You answered ${yours}.</p>`);
-    if (fb.healed) lines.push(`<p class="notes">Memoize healed ${fb.healed} HP.</p>`);
   } else {
     lines.push(`<div class="verdict bad">Not quite.</div>`);
     lines.push(`<p>You answered ${yours}. The answer is ${math(answerTex)}.</p>`);

@@ -246,6 +246,9 @@ svg.graph .v circle { fill: var(--panel-2); stroke: var(--gold); stroke-width: 2
 svg.graph text { fill: var(--text); font: 700 15px var(--serif); text-anchor: middle; }
 svg.graph .w rect { fill: #15141c; stroke: var(--line); }
 svg.graph .w text { fill: var(--gold); font: 700 13px var(--sans); }
+.nobr { white-space: nowrap; }
+.choices.words { grid-template-columns: 1fr; gap: 8px; }
+.choices.words button { font-size: 16px; min-height: 52px; text-align: left; padding: 10px 16px; line-height: 1.35; }
 .choices.seq button { font: 600 18px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.5px; }
 
 /* ---------- Animated lessons (js/lessons) ---------- */

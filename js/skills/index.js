@@ -7,12 +7,17 @@ import { linalgSkills } from "./linalg.js";
 import { numtheorySkills } from "./numtheory.js";
 import { graphSkills } from "./graphs.js";
 import { calculusSkills } from "./calculus.js";
+import { statsSkills } from "./stats.js";
+import { recurSkills } from "./recur.js";
+import { relationsSkills } from "./relations.js";
 
 // Topics and their unlock prerequisites. Foundations opens first, then:
-//   Foundations -> Sets & logic -> Counting -> Probability
+//   Foundations -> Sets & logic -> Counting -> Probability -> Statistics
 //                  Sets & logic -> Number theory
+//                  Sets & logic -> Relations & functions
 //                                  Counting -> Graphs
 //   Foundations -> Big-O -> Linear algebra
+//                  Big-O -> Recurrences
 //   Foundations -> Calculus for ML
 // A topic opens when the one it requires reaches the accuracy threshold
 // (see mastery.js). A topic you've already practiced always stays open.
@@ -26,6 +31,9 @@ export const TOPICS = [
   { id: "numtheory", name: "Number theory", requires: "logic", skills: numtheorySkills },
   { id: "graphs", name: "Graphs", requires: "counting", skills: graphSkills },
   { id: "calculus", name: "Calculus for ML", requires: "foundations", skills: calculusSkills },
+  { id: "stats", name: "Statistics", requires: "probability", skills: statsSkills },
+  { id: "recur", name: "Recurrences", requires: "bigo", skills: recurSkills },
+  { id: "relations", name: "Relations & functions", requires: "logic", skills: relationsSkills },
 ];
 
 export const ALL_SKILLS = TOPICS.flatMap((t) => t.skills);

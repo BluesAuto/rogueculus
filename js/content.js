@@ -100,6 +100,36 @@ export const ENEMIES = {
     shape: "spikes", color: "#ffd6a5", art: null,
     taunt: "Learning rate 10. Why take small steps when you can leap past the answer?",
   },
+  skewed: {
+    name: "The Skewed Average", topic: "stats", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "bell", color: "#bde0fe", art: null,
+    taunt: "A billionaire walks into a bar. On average, everyone inside is now rich.",
+  },
+  falsecause: {
+    name: "The False Cause", topic: "stats", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "twin", color: "#ffc8dd", art: null,
+    taunt: "Ice cream sales and drownings rise together. Ban ice cream!",
+  },
+  nobase: {
+    name: "The Missing Base Case", topic: "recur", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "stairs", color: "#caffbf", art: null,
+    taunt: "f(n) calls f(n − 1). Forever. It's elegant.",
+  },
+  recomputer: {
+    name: "The Recomputer", topic: "recur", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "loop", color: "#fdffb6", art: null,
+    taunt: "Why remember fib(30)? I'll just compute it again. And again.",
+  },
+  unhasher: {
+    name: "The Unhasher", topic: "relations", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "arrows", color: "#d0f4de", art: null,
+    taunt: "Hashing is just encryption. I'll reverse your password by lunch.",
+  },
+  intransitive: {
+    name: "The Intransitive", topic: "relations", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "triangle", color: "#e4c1f9", art: null,
+    taunt: "Rock beats scissors, scissors beat paper, so rock beats paper. Obviously.",
+  },
   // Elites
   overfitter: {
     name: "The Overfitter", topic: null, hp: 26, atk: 7, charge: 6, chargeEvery: 3, elite: true,
@@ -147,14 +177,30 @@ export const ENEMIES = {
     shape: "horn", color: "#e9c46a", art: null,
     taunt: "You can fill me with paint, but you can never paint my surface.",
   },
+  simpson: {
+    name: "Simpson's Paradox", topic: "stats", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "bars", color: "#a2d2ff", art: null,
+    taunt: "Better in every group, worse overall. Which story do you believe?",
+  },
+  horses: {
+    name: "The Horse Paradox", topic: "recur", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "domino", color: "#ffadad", art: null,
+    taunt: "One horse is one color. Add a horse, the groups overlap, so all horses are one color. By induction!",
+  },
+  galileo: {
+    name: "Galileo's Paradox", topic: "relations", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "nested", color: "#cdb4db", art: null,
+    taunt: "Every number has its own square, yet most numbers aren't squares. Which set is bigger?",
+  },
 };
 
 export const NORMAL_ENEMIES = [
   "signerror", "lefttoright", "converse", "doubleneg", "offbyone", "doublecount", "muddler", "gambler", "baserate",
   "optimizer", "constant", "commuter", "singular", "overflow", "primesuspect", "greedy", "wanderer", "vanishing", "overshooter",
+  "skewed", "falsecause", "nobase", "recomputer", "unhasher", "intransitive",
 ];
 export const ELITE_ENEMIES = ["hasty", "overfitter"];
-export const BOSSES = ["sorites", "birthday", "russell", "zeno", "hilbert", "braess", "gabriel"];
+export const BOSSES = ["sorites", "birthday", "russell", "zeno", "hilbert", "braess", "gabriel", "simpson", "horses", "galileo"];
 
 // Lemmas: passive pages that bend combat around the math.
 // `requires(profile)` gates a Lemma behind mastery; most are open from the start.
@@ -228,6 +274,24 @@ export const LEMMAS = {
     text: "Each miss lowers the current enemy's attack by 1 (down to 2). Learn from the slope.",
     requires: (profile, unlockedTopics) => unlockedTopics.includes("calculus"),
     lockedHint: "Unlock the Calculus for ML topic.",
+  },
+  regression: {
+    name: "Regression to the Mean",
+    text: "Below a third of your max HP, each correct answer heals 3 HP.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("stats"),
+    lockedHint: "Unlock the Statistics topic.",
+  },
+  dynamic: {
+    name: "Dynamic Programming",
+    text: "Correct answers on a skill you already solved this run deal +3 damage.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("recur"),
+    lockedHint: "Unlock the Recurrences topic.",
+  },
+  inverse: {
+    name: "Inverse Function",
+    text: "Your first miss in each fight gets undone: your next correct answer heals the damage it dealt.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("relations"),
+    lockedHint: "Unlock the Relations & functions topic.",
   },
   memoize: {
     name: "Memoize",

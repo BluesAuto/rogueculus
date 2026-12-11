@@ -592,3 +592,222 @@ Object.assign(verifiers, {
     return nearestFrac(w);
   },
 });
+
+// ---------- Statistics ----------
+// Means and variances as exact sums over the data, medians by counting the
+// values on each side (the generator sorts), z answers by plugging back in,
+// the 68-95-99.7 rule from a cumulative table (the generator adds bands),
+// Bayes from the formula (the generator uses natural frequencies), and the
+// least-squares line from the normal equations solved with Cramer's rule
+// (the generator centers the data).
+const meanOf = (a) => a.reduce((s, x) => s.add(F(x)), F(0)).div(F(a.length));
+const varOf = (a) => { const m = meanOf(a); return a.reduce((s, x) => s.add(F(x).sub(m).pow(2)), F(0)).div(F(a.length)); };
+function medianOf(a) {
+  const ok = [...new Set(a)].filter((m) => 2 * a.filter((x) => x < m).length <= a.length && 2 * a.filter((x) => x > m).length <= a.length);
+  return new Frac(Math.min(...ok) + Math.max(...ok), 2);
+}
+const intSqrt = (fr) => { for (let s = 0; s <= 1000; s++) if (F(s * s).eq(fr)) return F(s); throw new Error("not a square"); };
+const RULE_CDF = { "-4": 0, "-3": 0.15, "-2": 2.5, "-1": 16, 0: 50, 1: 84, 2: 97.5, 3: 99.85, 4: 100 };
+const pctFrac = (x) => new Frac(Math.round(x * 100), 100);
+
+Object.assign(verifiers, {
+  "st.mean": (p) => {
+    if (p.form === "mean") return meanOf(p.data);
+    if (p.form === "median") return medianOf(p.data);
+    if (p.form === "missing") { for (let x = -200; x <= 400; x++) if (meanOf([...p.known, x]).eq(F(p.mean))) return F(x); throw new Error("no x"); }
+    const after = p.data.slice();
+    after[after.indexOf(p.from)] = p.to;
+    return meanOf(after).sub(meanOf(p.data));
+  },
+  "st.spread": (p) => {
+    if (p.form === "var") return varOf(p.data);
+    if (p.form === "sd") return intSqrt(varOf(p.data));
+    const s = intSqrt(F(p.variance)).toNumber();
+    const moved = [-s, s].map((x) => p.a * x + p.b); // any data with that variance works
+    return p.askSd ? intSqrt(varOf(moved)) : varOf(moved);
+  },
+  "st.z": (p) => {
+    if (p.form === "z") return new Frac(p.x - p.mu, p.sigma);
+    if (p.form === "x") {
+      for (let x = p.mu - 5 * p.sigma; x <= p.mu + 5 * p.sigma; x++) if (new Frac(x - p.mu, p.sigma).eq(parseF(p.z))) return F(x);
+      throw new Error("no x");
+    }
+    return pctFrac(RULE_CDF[p.b] - RULE_CDF[p.a]);
+  },
+  "st.bayes": (p) => {
+    const bayes = (pA, pBgA, pBgNotA) => pBgA.mul(pA).div(pBgA.mul(pA).add(pBgNotA.mul(F(1).sub(pA))));
+    if (p.form === "counts") return bayes(new Frac(p.A, p.N), new Frac(p.tp, p.A), new Frac(p.fp, p.N - p.A));
+    const pA = new Frac(p.prev, 100), sens = new Frac(p.sens, 100), fpr = new Frac(p.fpr, 100);
+    return p.negative ? bayes(pA, F(1).sub(sens), F(1).sub(fpr)) : bayes(pA, sens, fpr);
+  },
+  "st.regress": (p) => {
+    const n = p.xs.length, Sx = p.xs.reduce((a, b) => a + b, 0), Sy = p.ys.reduce((a, b) => a + b, 0);
+    const Sxx = p.xs.reduce((a, x) => a + x * x, 0), Sxy = p.xs.reduce((a, x, i) => a + x * p.ys[i], 0);
+    const det = n * Sxx - Sx * Sx;
+    const m = new Frac(n * Sxy - Sx * Sy, det), b = new Frac(Sxx * Sy - Sx * Sxy, det);
+    if (p.form === "slope") return m;
+    if (p.form === "intercept") return b;
+    return m.mul(F(p.xq)).add(b);
+  },
+});
+
+// ---------- Recurrences ----------
+// Recurrences by literal recursion or by iterating the rule, counts by
+// enumerating every staircase path, tiling and string, call counts by running
+// the recursion with a counter, and induction answers by testing the
+// claimed next term and the claim itself on many values of n.
+function countPaths(n, steps, broken) {
+  if (n === 0) return 1n;
+  let total = 0n;
+  for (const s of steps) if (n - s >= 0 && n - s !== broken) total += countPaths(n - s, steps, broken);
+  return total;
+}
+function dominoTilings(n) {
+  const filled = [Array(n).fill(false), Array(n).fill(false)];
+  const go = () => {
+    let r = -1, c = -1;
+    outer: for (let j = 0; j < n; j++) for (let i = 0; i < 2; i++) if (!filled[i][j]) { r = i; c = j; break outer; }
+    if (r < 0) return 1n;
+    let ways = 0n;
+    if (r === 0 && !filled[1][c]) { filled[0][c] = filled[1][c] = true; ways += go(); filled[0][c] = filled[1][c] = false; }
+    if (c + 1 < n && !filled[r][c + 1]) { filled[r][c] = filled[r][c + 1] = true; ways += go(); filled[r][c] = filled[r][c + 1] = false; }
+    return ways;
+  };
+  return go();
+}
+function stringsAvoiding(n, letters, bad) {
+  let count = 0n;
+  const rec = (s) => { if (s.includes(bad)) return; if (s.length === n) { count++; return; } for (const l of letters) rec(s + l); };
+  rec("");
+  return count;
+}
+const NEXT_TERM = { nat: (k) => k, odd: (k) => 2 * k - 1, pow: (k) => 2 ** (k - 1), even: (k) => 2 * k, sq: (k) => k * k };
+const factBig = (n) => { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; };
+const CLAIM = {
+  sqodd: (n) => (n * n + n) % 2 === 1, fact: (n) => factBig(n) > 2n ** BigInt(n), sq1even: (n) => (n * n + n + 1) % 2 === 0,
+  sqpow: (n) => BigInt(n * n) <= 2n ** BigInt(n), lt10: (n) => n < 10, sq50: (n) => n * n < 50,
+  sqeven: (n) => (n * n + n) % 2 === 0, pow2: (n) => 2n ** BigInt(n) >= BigInt(n + 1), cube3: (n) => (n ** 3 - n) % 3 === 0,
+  four3: (n) => (4n ** BigInt(n) - 1n) % 3n === 0n, even: (n) => n % 2 === 0, n1odd: (n) => (n + 1) % 2 === 1,
+};
+
+Object.assign(verifiers, {
+  "r.unroll": (p) => {
+    if (p.form === "first") { const a = (n) => (n === 0 ? p.a0 : p.c * a(n - 1) + p.d); return F(a(p.n)); }
+    if (p.form === "second") { const a = (n) => (n === 0 ? p.a0 : n === 1 ? p.a1 : p.p * a(n - 1) + p.q * a(n - 2)); return F(a(p.n)); }
+    if (p.form === "code2") { const f = (n) => (n <= 1 ? p.B : f(n - 1) + p.K * f(n - 2)); return F(f(p.N)); }
+    const f = (n) => (n === 1 ? 1 : p.A * f(Math.floor(n / 2)) + n);
+    return F(f(p.N));
+  },
+  "r.closed": (p) => {
+    let a = BigInt(p.a0 ?? 0);
+    for (let i = 1n; i <= BigInt(p.N); i++) {
+      a = { arith: () => a + BigInt(p.d), geo: () => a * BigInt(p.r), hanoi: () => 2n * a + 1n, tri: () => a + i, odd: () => a + 2n * i - 1n, geo3: () => 3n * a + 2n }[p.form]();
+    }
+    return F(a);
+  },
+  "r.count": (p) => {
+    if (p.form === "stairs") return F(countPaths(p.n, p.steps, p.broken ?? -1));
+    if (p.form === "domino") return F(dominoTilings(p.n));
+    if (p.form === "no11") return F(stringsAvoiding(p.n, "01", "11"));
+    return F(stringsAvoiding(p.n, "abc", "aa"));
+  },
+  "r.calls": (p) => {
+    let calls = 0, hits = 0;
+    if (p.form === "double") { const f = (n) => { calls++; return n === 0 ? 1 : f(n - 1) + f(n - 1); }; f(p.N); }
+    if (p.form === "halve") { const f = (n) => { calls++; return n === 0 ? 0 : 1 + f(Math.floor(n / 2)); }; f(p.N); }
+    if (p.form === "fib") { const f = (n) => { calls++; return n <= 1 ? n : f(n - 1) + f(n - 2); }; f(p.N); }
+    if (p.form === "repeat") { const f = (n) => { if (n === p.K) hits++; return n <= 1 ? n : f(n - 1) + f(n - 2); }; f(p.N); return F(hits); }
+    if (p.form === "memo") {
+      const memo = new Map();
+      const f = (n) => { calls++; if (memo.has(n)) return memo.get(n); if (n <= 1) return n; const v = f(n - 1) + f(n - 2); memo.set(n, v); return v; };
+      f(p.N);
+    }
+    return F(calls);
+  },
+  "r.induct": (p) => {
+    if (p.form === "structure") return p.optionTypes.indexOf("step");
+    if (p.form === "term") {
+      const fits = p.options.map((js) => { const g = new Function("n", `return ${js}`); return [1, 2, 3, 4, 5, 6, 7, 8].every((n) => g(n) === NEXT_TERM[p.claim](n + 1)); });
+      return onlyIndex(fits, "r.induct");
+    }
+    const P = CLAIM[p.claim];
+    const base = P(1), step = Array.from({ length: 40 }, (_, i) => i + 1).every((n) => !P(n) || P(n + 1));
+    return p.optionTypes.indexOf(base && step ? "neither" : step ? "base" : base ? "step" : "both");
+  },
+});
+
+// ---------- Relations and functions ----------
+// Functions counted by listing every one, compositions and inverses by
+// evaluating and searching, relation properties by checking every pair and
+// triple on a finite range, classes by grouping, and pigeonhole bounds by
+// searching for the worst-case spread.
+function allFunctions(a, b) {
+  const out = [];
+  const rec = (f) => { if (f.length === a) { out.push(f); return; } for (let y = 0; y < b; y++) rec([...f, y]); };
+  rec([]);
+  return out;
+}
+const REL = {
+  even: [(a, b) => (a - b) % 2 === 0, [-12, 12]], mod3: [(a, b) => ((a % 3) + 3) % 3 === ((b % 3) + 3) % 3, [-12, 12]],
+  le: [(a, b) => a <= b, [-12, 12]], near: [(a, b) => Math.abs(a - b) <= 1, [-12, 12]], botheven: [(a, b) => a % 2 === 0 && b % 2 === 0, [-12, 12]],
+  divides: [(a, b) => b % a === 0, [1, 30]], factor: [(a, b) => { for (let d = 2; d <= Math.min(a, b); d++) if (a % d === 0 && b % d === 0) return true; return false; }, [2, 30]],
+  within2: [(a, b) => Math.abs(a - b) <= 2, [-12, 12]], square: [(a, b) => a * a === b * b, [-12, 12]],
+  possign: [(a, b) => a * b > 0, [-12, 12]], big: [(a, b) => a > 10 && b > 10, [-12, 15]], ge: [(a, b) => a >= b, [-12, 12]],
+  sumeven: [(a, b) => (a + b) % 2 === 0, [-12, 12]],
+};
+const CLASS_KEY = {
+  mod: (x, p) => ((x % p.m) + p.m) % p.m, digit: (x) => x % 10, len: (x) => String(x).length, abs: (x) => Math.abs(x),
+  dsum: (x) => String(x).split("").reduce((s, d) => s + Number(d), 0),
+};
+// Largest total you can place in k boxes with at most `cap` per box, found by
+// building up reachable totals one box at a time.
+function maxSpread(k, cap, limit) {
+  let reach = new Set([0]);
+  for (let i = 0; i < k; i++) {
+    const next = new Set();
+    for (const s of reach) for (let c = 0; c <= cap && s + c <= limit; c++) next.add(s + c);
+    reach = next;
+  }
+  return Math.max(...reach);
+}
+
+Object.assign(verifiers, {
+  "rf.funcs": (p) => {
+    const fs = allFunctions(p.a, p.b);
+    if (p.form === "all") return F(fs.length);
+    if (p.form === "inj") return F(fs.filter((f) => new Set(f).size === f.length).length);
+    return F(fs.filter((f) => new Set(f).size === p.b).length);
+  },
+  "rf.compose": (p) => {
+    if (p.form === "compose") { const f = (v) => p.a * v + p.b, g = (v) => v * v - p.k; return F(p.gf ? g(f(p.x)) : f(g(p.x))); }
+    if (p.form === "inv") { for (let x = -100; x <= 100; x++) if (p.a * x + p.b === p.y) return F(x); throw new Error("no x"); }
+    if (p.form === "invcube") { for (let x = -100; x <= 100; x++) if (x ** 3 + p.c === p.y) return F(x); throw new Error("no x"); }
+    const ap = (fn, v) => fn[v - 1];
+    if (p.form === "table-fg") return F(ap(p.f, ap(p.g, p.k)));
+    if (p.form === "table-iter") { let v = p.k; for (let i = 0; i < p.t; i++) v = ap(p.f, v); return F(v); }
+    for (let x = 1; x <= 5; x++) if (ap(p.f, x) === p.k) return F(x);
+    throw new Error("no x");
+  },
+  "rf.props": (p) => {
+    const [R, [lo, hi]] = REL[p.rel];
+    const D = range(lo, hi);
+    const refl = D.every((a) => R(a, a));
+    const sym = D.every((a) => D.every((b) => !R(a, b) || R(b, a)));
+    const trans = D.every((a) => D.every((b) => !R(a, b) || D.every((c) => !R(b, c) || R(a, c))));
+    const missing = [!refl && "reflexive", !sym && "symmetric", !trans && "transitive"].filter(Boolean);
+    if (missing.length > 1) throw new Error(`${p.rel} lacks ${missing.join(" and ")}`);
+    return p.optionTypes.indexOf(missing[0] ?? "none");
+  },
+  "rf.classes": (p) => {
+    const D = range(p.lo, p.hi), key = (x) => CLASS_KEY[p.key](x, p);
+    if (p.form === "count") return F(new Set(D.map(key)).size);
+    if (p.form === "size") return F(D.filter((x) => key(x) === key(p.k)).length);
+    let pairs = 0;
+    for (const a of D) for (const b of D) if (key(a) === key(b)) pairs++;
+    return F(pairs);
+  },
+  "rf.pigeon": (p) => {
+    if (p.form === "force") return F(maxSpread(p.k, p.r - 1, 1e6) + 1);
+    for (let L = 1; ; L++) if (maxSpread(p.k, L, p.n) >= p.n) return F(L);
+  },
+});
