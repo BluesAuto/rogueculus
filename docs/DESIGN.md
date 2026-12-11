@@ -47,11 +47,31 @@ Mastery is the only thing that carries over.
 - **Vertical slice (10 Dec 2026)**: counting and probability (14 skills), one floor, 9 Lemmas, a boss.
 - **Update 2 (10 Dec 2026)**: 6 topics, 37 skills. Added Foundations (fractions, order of operations, exponents, linear equations, percentages, binary/hex/two's complement, sums), Sets & logic, Big-O, and small-case linear algebra. 13 Fallacies and Elites, 4 Paradox bosses, 13 Lemmas. Expression answers. Small UI animations.
 - **Update 3 (10 Dec 2026)**: 9 topics, 52 skills. Notes button and library. Spacing by days. Added Number theory (mod, gcd/lcm, primes and divisors, powers mod m, modular inverses), Graphs (edge counting, degrees, shortest paths, BFS/DFS order, adjacency matrices, with drawn graphs) and Calculus for ML (power rule, product/quotient, chain rule and sigmoid, partial derivatives of a loss, gradient descent steps). 6 new Fallacies, 3 new Paradox bosses (Hilbert's Hotel, Braess's Paradox, Gabriel's Horn), 3 new Lemmas (Euclid's Algorithm, Shortest Path, Gradient Descent).
+- **Update 4 (11 Dec 2026)**: every worked example is now an animated lesson, and every concept has a "Where it's used" tip. See Lessons below.
 - **Next (suggested)**: a monthly Checkup run that samples every topic, and your own Fallacy illustrations.
 
 ## Motion
 
 Entrances play only when the screen changes, never on a keypress. Damage and healing float up as numbers; HP bars slide; the enemy idles, flinches when hit and crumbles when beaten; taking damage flashes the screen edge red. All of it is off when the phone has reduced motion turned on.
+
+## Lessons
+
+Every skill's worked example (its primer) comes with a drawing of the math itself, one picture per step: tiles that cut a rectangle for gcd, a clock hand that wraps for mod, a square that morphs for a determinant, a ball that rolls downhill for gradient descent. The player taps "Next step" or any step in the list, and only the newest part of the picture moves; "Replay" plays the current step again. No step advances on a timer, because self-paced segments beat auto-play for novices (Mayer's segmenting principle).
+
+The pictures are there because a diagram of the structure helps nearly every learner, not because some students are "visual learners". Matching teaching to a preferred learning style has no good evidence behind it (Pashler et al., 2008), so nothing in the game asks for or adapts to a style. Motion is never decorative.
+
+Where a lesson appears:
+
+- the new-page card the first time you meet a skill
+- the Notes button during a fight (free unless "Notes cost something" is on)
+- "Watch the worked example" on the feedback card after a miss. This never marks the answer as assisted, because the answer is already in.
+- the Notes library from the map or the title screen
+
+Each page ends with a one-line "Where it's used" tip naming a real place the idea shows up, such as Python's operator precedence for order of operations, RSA for modular inverses, or backpropagation for the chain rule.
+
+With reduced motion on, each step shows its finished picture with no movement.
+
+How it's built: each lesson is a function from step number to an SVG string (`js/lessons/`). A helper, `at(step, k, ...)`, hides a piece before step k, animates it on step k, and draws it still afterwards. Motion is CSS for fades, pops, line drawing and slides, plus a few SMIL animations for things that travel. Tests draw every step of every lesson with motion on and off and check the SVG is well formed, has no NaN or undefined, and changes from step to step.
 
 ## Tech
 

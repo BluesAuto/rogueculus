@@ -25,7 +25,7 @@ Needs Node 18 or newer.
 node --test tests/*.test.js
 ```
 
-The tests check every problem generator's answer key against an independent brute-force count, check that every TeX snippet renders, play hundreds of simulated runs, and check that every game file is cached for offline play.
+The tests check every problem generator's answer key against an independent brute-force count, check that every TeX snippet renders, draw every step of every lesson, play hundreds of simulated runs, and check that every game file is cached for offline play.
 
 ## Where things live
 
@@ -37,6 +37,8 @@ The tests check every problem generator's answer key against an independent brut
 | `js/content.js` | Fallacies, Paradoxes and Lemmas. Swap in your own art here |
 | `js/main.js` | The UI: renders state and handles taps |
 | `js/graphview.js` | Draws Graphs problems as SVG |
+| `js/lessons/*.js` | Animated worked examples, one per skill. `kit.js` has the drawing and step helpers |
+| `js/skills/uses.js` | The "Where it's used" tip for every skill |
 | `sw.js` | Service worker for offline play |
 | `tools/update_precache.py` | Run after changing any game file: refreshes the offline file list and bumps the version |
 

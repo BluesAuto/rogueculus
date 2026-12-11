@@ -3,6 +3,8 @@
 
 import * as G from "./game.js";
 import { graphSvg } from "./graphview.js";
+import { LESSONS } from "./lessons/index.js";
+import { USES } from "./skills/uses.js";
 import * as M from "./mastery.js";
 import { ENEMIES, LEMMAS } from "./content.js";
 import { TOPICS, SKILL_BY_ID, TOPIC_BY_ID } from "./skills/index.js";
@@ -21,6 +23,9 @@ let exportText = "";
 let installPrompt = null;
 let notesOpen = false; // showing the current skill's page during a fight
 let notesReturn = "title"; // where the Notes library's Back button goes
+let notesFrom = "problem"; // "problem" (peeked mid-question) or "feedback" (after a miss)
+let libOpen = null; // which page is expanded in the Notes library
+const lessonAt = {}; // skill id -> which worked-example step the lesson is showing
 
 // ---------- helpers ----------
 
@@ -30,6 +35,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 function math(text) {
   return String(text).split("$").map((part, i) =>
     i % 2 ? window.katex.renderToString(part, { throwOnError: false }) : esc(part)).join("");
+}
+
+// Like math(), plus `code` spans. Used for the "Where it's used" tips.
+function rich(text) {
+  return String(text).split("$").map((part, i) =>
+    i % 2 ? window.katex.renderToString(part, { throwOnError: false }) : esc(part).replace(/`([^`]+)`/g, "<code>$1</code>")).join("");
 }
 
 function persist() {
@@ -194,11 +205,21 @@ function enemyCard() {
 // Notes library, and from the Notes button during a fight.
 function pageBody(skill) {
   const pr = skill.primer;
+  const draw = LESSONS[skill.id];
+  const n = pr.steps.length;
+  const k = Math.min(lessonAt[skill.id] ?? 0, n - 1);
+  const go = (i, label, cls = "") => `<button class="${cls}" data-act="lstep" data-skill="${skill.id}" data-i="${i}">${label}</button>`;
+  const steps = pr.steps.map((st, i) =>
+    `<li class="${i === k ? "now" : i < k ? "done" : ""}" data-act="lstep" data-skill="${skill.id}" data-i="${i}">${math(st)}</li>`).join("");
+  const nav = draw
+    ? `<div class="lesson-nav">${go(k, "↻ Replay", "ghost")}${k < n - 1 ? go(k + 1, "Next step ▸") : go(0, "Watch from the start")}</div>`
+    : "";
   return `
     <p>${math(pr.problem)}</p>
     ${pr.code ? `<pre class="code">${esc(pr.code)}</pre>` : ""}
-    <ol class="stack" style="margin:0;padding-left:20px">${pr.steps.map((s) => `<li>${math(s)}</li>`).join("")}</ol>
-    <p><strong>Answer:</strong> ${esc(pr.answer)}</p>`;
+    <div class="lesson-wrap">${draw ? draw(k) : ""}<ol class="lesson-steps">${steps}</ol>${nav}</div>
+    <p><strong>Answer:</strong> ${esc(pr.answer)}</p>
+    ${USES[skill.id] ? `<div class="use"><span class="label">Where it's used</span>${rich(USES[skill.id])}</div>` : ""}`;
 }
 
 function primerCard() {
@@ -220,8 +241,8 @@ function notesCard() {
     <span class="label">Notes · ${esc(TOPIC_BY_ID[skill.topic].name)}</span>
     <h2>${esc(skill.primer.title)}</h2>
     ${pageBody(skill)}
-    ${cost ? `<p class="small notes">This answer now counts as assisted: half damage, no mastery gain.</p>` : ""}
-    <button class="primary" data-act="closenotes">Back to the problem</button>
+    ${cost && notesFrom === "problem" ? `<p class="small notes">This answer now counts as assisted: half damage, no mastery gain.</p>` : ""}
+    <button class="primary" data-act="closenotes">${notesFrom === "problem" ? "Back to the problem" : "Back"}</button>
   </div>`;
 }
 
@@ -229,7 +250,8 @@ function notesScreen() {
   const open = new Set(M.unlockedSkills(profile));
   const sections = TOPICS.filter((t) => t.skills.some((sk) => open.has(sk.id))).map((t) => {
     const items = t.skills.filter((sk) => open.has(sk.id)).map((sk) => `
-      <details class="note"><summary>${esc(sk.primer.title)}</summary><div class="stack">${pageBody(sk)}</div></details>`).join("");
+      <button class="library-item${libOpen === sk.id ? " open" : ""}" data-act="libitem" data-skill="${sk.id}">${esc(sk.primer.title)}</button>
+      ${libOpen === sk.id ? `<div class="stack">${pageBody(sk)}</div>` : ""}`).join("");
     return `<div class="card"><h3>${esc(t.name)}</h3>${items}</div>`;
   }).join("");
   return `
@@ -306,6 +328,7 @@ function feedbackCard() {
     lines.push(`<p>You answered ${yours}. The answer is ${math(answerTex)}.</p>`);
     if (p.graph) lines.push(graphSvg(p.graph));
     lines.push(`<ol>${p.solution.map((s) => `<li>${math(s)}</li>`).join("")}</ol>`);
+    if (LESSONS[skill.id]) lines.push(`<button class="ghost" data-act="lesson">▶ Watch the worked example</button>`);
     lines.push(`<p class="muted small">${fb.taken ? `The Fallacy hits you for ${fb.taken}.` : "No damage taken."} This skill will come back soon with new numbers.</p>`);
   }
   if (fb.notes.length) lines.push(`<p class="notes">${fb.notes.map(esc).join(" · ")}</p>`);
@@ -322,8 +345,8 @@ function fightScreen() {
   const f = run.fight;
   let body;
   if (f.showPrimer) body = primerCard();
-  else if (f.feedback) body = feedbackCard();
   else if (notesOpen) body = notesCard();
+  else if (f.feedback) body = feedbackCard();
   else body = problemCard();
   return `${hud()}${enemyCard()}${body}`;
 }
@@ -502,7 +525,10 @@ const actions = {
   enter: (d) => { G.enterNode(profile, run, Number(d.id)); shownAt = null; },
   lemma: (d) => toast(`<strong>${esc(LEMMAS[d.id].name)}</strong>: ${esc(LEMMAS[d.id].text)}`),
   primer: () => { G.dismissPrimer(profile, run); shownAt = null; },
-  notes: () => { G.peek(run); notesOpen = true; },
+  notes: () => { G.peek(run); notesOpen = true; notesFrom = "problem"; lessonAt[run.fight.problem.skillId] = 0; },
+  lesson: () => { notesOpen = true; notesFrom = "feedback"; lessonAt[run.fight.problem.skillId] = 0; },
+  lstep: (d) => { lessonAt[d.skill] = Number(d.i); },
+  libitem: (d) => { libOpen = libOpen === d.skill ? null : d.skill; lessonAt[d.skill] = 0; },
   closenotes: () => { notesOpen = false; },
   library: () => { notesReturn = screen; screen = "notes"; },
   closelibrary: () => { screen = notesReturn === "notes" ? "title" : notesReturn; },
