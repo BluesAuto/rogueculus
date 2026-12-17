@@ -125,7 +125,7 @@ export const statsLessons = {
     const all = Array.from({ length: 1000 }, (_, k) => k);
     const healthy = all.filter((k) => !sickSet.has(k));
     const grid = (dimNeg) =>
-      path(healthy.filter((k) => !dimNeg || !posSet.has(k)), "f-muted faint") +
+      path(healthy.filter((k) => !dimNeg || !posSet.has(k)), dimNeg ? "f-muted faint" : "f-muted soft") +
       (dimNeg ? path(healthyPos, "f-gold") + path([missed], "f-red faint") + path(sick.filter((k) => k !== missed), "f-red") : path(sick, "f-red"));
     // Step 2: the 108 positives regrouped into a 12 × 9 block.
     const block = Array.from({ length: 108 }, (_, i) => {
@@ -136,7 +136,7 @@ export const statsLessons = {
       (s === 0 ? at(s, 0, grid(false), "fade", 0.1) : "") +
       scene(s, 0, [
         [T(160, 160, "picture 1000 people", "", 13), "fade", 0.4],
-        [T(160, 180, "10 are sick (bright); 990 are healthy", "f-red", 12), "fade", 1.0],
+        [T(160, 180, "10 are sick (red); 990 are healthy", "f-red", 12), "fade", 1.0],
       ]) +
       (s === 1 ? at(s, 1, grid(true), "fade", 0.2) : "") +
       scene(s, 1, [
@@ -173,7 +173,7 @@ export const statsLessons = {
       scene(s, 0, [[T(cx - 12, cy - 12, "center (2, 4)", "f-gold", 12, "end"), "fade", 1.3], [T(172, 186, "the best line passes through the center", "f-muted", 12), "fade", 1.6]]) +
       at(s, 1, spin(cx, cy, 0, ang, lineFlat, 1.6, 0.3), "fade", 0) +
       at(s, 1, resid, "fade", 2.0) +
-      scene(s, 1, [[T(172, 186, "slope 5/2: the smallest total square area", "f-gold", 12), "fade", 2.4]]) +
+      scene(s, 1, [[T(172, 186, "slope 5/2: the smallest total red area", "f-gold", 12), "fade", 2.4]]) +
       scene(s, 2, [
         [C(ax.X(0), ax.Y(b), 5, "f-gold") + T(ax.X(0) + 10, ax.Y(b) + 4, "b = −1", "f-gold", 12, "start"), "pop", 0.2],
         [T(80, 40, "y = 2.5x − 1", "f-gold", 15, "start"), "fade", 0.6],
