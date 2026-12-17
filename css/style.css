@@ -1,11 +1,14 @@
 :root {
-  --bg: #1b1a24;
-  --panel: #262536;
-  --panel-2: #312f45;
-  --line: #45425e;
-  --text: #ece6d9;
-  --muted: #a7a2b8;
-  --gold: #f2cc8f;
+  /* Black and white. --gold is the name of the accent role, now plain white.
+     Red and green stay as small signals: damage and wrong, health and right. */
+  --bg: #000000;
+  --panel: #111111;
+  --panel-2: #1c1c1c;
+  --line: #3a3a3a;
+  --text: #f2f2f2;
+  --muted: #9e9e9e;
+  --gold: #ffffff;
+  --well: #0a0a0a;
   --red: #e07a5f;
   --green: #81b29a;
   --blue: #8fb8de;
@@ -59,7 +62,7 @@ button {
 }
 button:active { transform: scale(0.96); filter: brightness(1.15); }
 button:disabled { opacity: 0.4; }
-button.primary { background: var(--gold); color: #241f16; border-color: var(--gold); font-weight: 700; }
+button.primary { background: var(--gold); color: #000000; border-color: var(--gold); font-weight: 700; }
 button.ghost { background: transparent; }
 button.danger { border-color: var(--red); color: var(--red); background: transparent; }
 
@@ -87,7 +90,7 @@ button.danger { border-color: var(--red); color: var(--red); background: transpa
   color: var(--gold);
   min-height: 0;
 }
-.bar { position: relative; height: 16px; background: #15141c; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 110px; }
+.bar { position: relative; height: 16px; background: var(--well); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 110px; }
 .bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width 0.3s; }
 .bar.hp > span { background: var(--green); }
 .bar.enemy > span { background: var(--red); }
@@ -102,7 +105,7 @@ button.danger { border-color: var(--red); color: var(--red); background: transpa
 .map .node text { fill: var(--muted); font-size: 18px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .map .node.visited circle { fill: var(--panel-2); stroke: var(--gold); }
 .map .node.current circle { stroke: var(--gold); stroke-width: 4; }
-.map .node.open circle { stroke: var(--gold); fill: #3a3550; animation: pulse 1.4s ease-in-out infinite; }
+.map .node.open circle { stroke: var(--gold); fill: #262626; animation: pulse 1.4s ease-in-out infinite; }
 .map .node.open text { fill: var(--gold); }
 .map .node.open { cursor: pointer; }
 @keyframes pulse { 50% { stroke-width: 5; } }
@@ -125,7 +128,7 @@ button.danger { border-color: var(--red); color: var(--red); background: transpa
   font-family: var(--serif);
   min-height: 52px;
   display: flex; align-items: center; justify-content: center;
-  background: #15141c;
+  background: var(--well);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   letter-spacing: 1px;
@@ -133,12 +136,12 @@ button.danger { border-color: var(--red); color: var(--red); background: transpa
 .answer-line.empty { color: var(--muted); font-size: 16px; font-family: var(--sans); }
 .keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
 .keypad button { font-size: 21px; padding: 8px 0; min-height: 50px; transition: transform 0.08s; }
-.keypad button.op { color: var(--gold); background: #2a2840; }
+.keypad button.op { color: var(--gold); background: #1a1a1a; }
 .keypad .submit { grid-column: span 5; min-height: 54px; }
 .preview { color: var(--muted); font-size: 18px; margin-left: 6px; }
 pre.code {
-  margin: 0; padding: 10px 12px; background: #15141c; border: 1px solid var(--line); border-radius: 10px;
-  font: 14px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #d8e2dc; overflow-x: auto; white-space: pre;
+  margin: 0; padding: 10px 12px; background: var(--well); border: 1px solid var(--line); border-radius: 10px;
+  font: 14px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #e6e6e6; overflow-x: auto; white-space: pre;
 }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .choices button { font-size: 20px; min-height: 64px; }
@@ -168,11 +171,11 @@ details.note > div { margin-top: 10px; }
 .skill-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .skill-row:first-of-type { border-top: 0; }
 .boxes { display: flex; gap: 3px; }
-.boxes i { width: 10px; height: 10px; border-radius: 3px; background: #15141c; border: 1px solid var(--line); }
+.boxes i { width: 10px; height: 10px; border-radius: 3px; background: var(--well); border: 1px solid var(--line); }
 .boxes i.on { background: var(--gold); border-color: var(--gold); }
 .locked { opacity: 0.45; }
 
-textarea { width: 100%; min-height: 110px; font: 13px/1.4 ui-monospace, monospace; background: #15141c; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+textarea { width: 100%; min-height: 110px; font: 13px/1.4 ui-monospace, monospace; background: var(--well); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 .toggle { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .toggle input { width: 24px; height: 24px; accent-color: var(--gold); }
 
@@ -216,7 +219,7 @@ textarea { width: 100%; min-height: 110px; font: 13px/1.4 ui-monospace, monospac
 .verdict .check { display: inline-block; animation: pop 0.4s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes pop { from { transform: scale(0); } }
 .unlock { animation: glow 1.6s ease-in-out 2; }
-@keyframes glow { 50% { box-shadow: 0 0 18px rgba(242, 204, 143, 0.55); } }
+@keyframes glow { 50% { box-shadow: 0 0 18px rgba(255, 255, 255, 0.45); } }
 
 /* Floating damage numbers. */
 .float {
@@ -244,17 +247,17 @@ svg.graph .e line { stroke: var(--muted); stroke-width: 2.2; stroke-linecap: rou
 svg.graph marker path { fill: var(--muted); }
 svg.graph .v circle { fill: var(--panel-2); stroke: var(--gold); stroke-width: 2; }
 svg.graph text { fill: var(--text); font: 700 15px var(--serif); text-anchor: middle; }
-svg.graph .w rect { fill: #15141c; stroke: var(--line); }
+svg.graph .w rect { fill: var(--well); stroke: var(--line); }
 svg.graph .w text { fill: var(--gold); font: 700 13px var(--sans); }
 .nobr { white-space: nowrap; }
-.floor { margin: 4px 0 0; font-weight: 600; color: var(--gold, #f2c879); letter-spacing: 0.3px; }
+.floor { margin: 4px 0 0; font-weight: 600; color: var(--gold); letter-spacing: 0.3px; }
 .choices.words { grid-template-columns: 1fr; gap: 8px; }
 .choices.words button { font-size: 16px; min-height: 52px; text-align: left; padding: 10px 16px; line-height: 1.35; }
 .choices.seq button { font: 600 18px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.5px; }
 
 /* ---------- Animated lessons (js/lessons) ---------- */
 .lesson-wrap { display: flex; flex-direction: column; gap: 10px; }
-svg.lesson { display: block; width: 100%; background: #1f1e2c; border: 1px solid var(--line); border-radius: 12px; }
+svg.lesson { --text: #b5b5b5; display: block; width: 100%; background: #0d0d0d; border: 1px solid var(--line); border-radius: 12px; }
 svg.lesson text { fill: var(--text); font-family: var(--sans); font-weight: 600; }
 svg.lesson text.serif { font-family: var(--serif); }
 svg.lesson .mono, svg.lesson text.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
@@ -267,12 +270,12 @@ svg.lesson .f-blue { fill: var(--blue); } svg.lesson .s-blue { stroke: var(--blu
 svg.lesson .f-green { fill: var(--green); } svg.lesson .s-green { stroke: var(--green); }
 svg.lesson .f-red { fill: var(--red); } svg.lesson .s-red { stroke: var(--red); }
 svg.lesson .f-muted { fill: var(--muted); } svg.lesson .s-muted { stroke: var(--muted); }
-svg.lesson .f-panel { fill: var(--panel-2); } svg.lesson .f-dark { fill: #15141c; }
+svg.lesson .f-panel { fill: var(--panel-2); } svg.lesson .f-dark { fill: var(--well); }
 svg.lesson .s-text { stroke: var(--text); } svg.lesson .f-none { fill: none; } svg.lesson .f-text { fill: var(--text); }
 svg.lesson .soft { opacity: 0.35; } svg.lesson .faint { opacity: 0.18; }
 svg.lesson text.f-gold { fill: var(--gold); } svg.lesson text.f-blue { fill: var(--blue); }
 svg.lesson text.f-green { fill: var(--green); } svg.lesson text.f-red { fill: var(--red); }
-svg.lesson text.f-muted { fill: var(--muted); } svg.lesson text.f-dark { fill: #1b1a24; }
+svg.lesson text.f-muted { fill: var(--muted); } svg.lesson text.f-dark { fill: #000000; }
 
 svg.lesson .fx-fade { animation: lfade 0.5s ease both; animation-delay: var(--d); }
 svg.lesson .fx-pop { animation: lpop 0.45s cubic-bezier(.3,1.6,.5,1) both; animation-delay: var(--d); transform-box: fill-box; transform-origin: center; }
@@ -289,14 +292,14 @@ svg.lesson .fx-draw :is(polygon, circle, rect, text) { animation: lfade 0.4s eas
 .lesson-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; counter-reset: lstep; }
 .lesson-steps li { counter-increment: lstep; padding: 8px 10px 8px 34px; border-radius: 10px; position: relative; cursor: pointer; color: var(--muted); border: 1px solid transparent; }
 .lesson-steps li::before { content: counter(lstep); position: absolute; left: 9px; top: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--panel-2); color: var(--muted); font-size: 12px; line-height: 18px; text-align: center; }
-.lesson-steps li.now { color: var(--text); background: #2c2a40; border-color: var(--line); }
-.lesson-steps li.now::before { background: var(--gold); color: #1b1a24; }
+.lesson-steps li.now { color: var(--text); background: #1f1f1f; border-color: var(--line); }
+.lesson-steps li.now::before { background: var(--gold); color: #000000; }
 .lesson-steps li.done { color: var(--text); }
 .lesson-nav { display: flex; gap: 8px; }
 .lesson-nav button { flex: 1; min-height: 44px; }
-.use { background: #1f2a2a; border: 1px solid #3c5a52; border-radius: 12px; padding: 10px 12px; font-size: 15px; }
+.use { background: #141414; border: 1px solid #4a4a4a; border-radius: 12px; padding: 10px 12px; font-size: 15px; }
 .use .label { display: block; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--green); margin-bottom: 4px; }
-.use code, .lesson-steps code { background: #15141c; border-radius: 4px; padding: 1px 4px; font-size: 0.92em; }
+.use code, .lesson-steps code { background: var(--well); border-radius: 4px; padding: 1px 4px; font-size: 0.92em; }
 .library-item { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 0; font-weight: 600; color: var(--text); }
 .library-item::before { content: "▸ "; color: var(--gold); }
 .library-item.open::before { content: "▾ "; }
@@ -308,9 +311,9 @@ svg.lesson .fx-draw :is(polygon, circle, rect, text) { animation: lfade 0.4s eas
 .calls { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
 .calls button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; font-size: 19px; font-weight: 700; padding: 6px 4px; }
 .calls button span { font-size: 11px; font-weight: 400; opacity: 0.8; }
-.calls .guess { background: #2a2840; color: var(--blue); border-color: var(--line); }
+.calls .guess { background: #1a1a1a; color: var(--text); border-color: var(--line); }
 .keypad .submit { display: block; }
-.choices button.picked { border-color: var(--gold); background: #3a3550; box-shadow: 0 0 0 2px var(--gold) inset; }
+.choices button.picked { border-color: var(--gold); background: #262626; box-shadow: 0 0 0 2px var(--gold) inset; }
 .studied { font-size: 14px; color: var(--red); margin: 0; }
 .charge { color: var(--gold); font-weight: 600; }
 .sure-wrong { color: var(--red); font-size: 15px; }
@@ -324,7 +327,7 @@ svg.lesson .fx-draw :is(polygon, circle, rect, text) { animation: lfade 0.4s eas
 .proof-step { display: flex; gap: 10px; align-items: baseline; text-align: left; font-size: 16px; line-height: 1.45; padding: 10px 12px; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); flex-wrap: wrap; }
 .proof-step .num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); color: var(--gold); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
 .proof-step > span:nth-child(2) { flex: 1; min-width: 0; }
-.proof-step.bad { border-color: var(--red); background: #3b2630; }
+.proof-step.bad { border-color: var(--red); background: #2a1515; }
 .proof-step.missed { border-style: dashed; }
 .proof-step.after { opacity: 0.6; }
 .proof-step .tag { flex-basis: 100%; font-size: 12px; color: var(--red); padding-left: 32px; }

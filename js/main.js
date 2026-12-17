@@ -117,7 +117,7 @@ function portrait(enemyId) {
     square: `<rect x="14" y="14" width="72" height="72" rx="10" fill="${c}"/>`,
     twin: `<circle cx="38" cy="52" r="30" fill="${c}" opacity="0.75"/><circle cx="62" cy="52" r="30" fill="${c}" opacity="0.75"/>`,
     diamond: `<polygon points="50,6 94,50 50,94 6,50" fill="${c}"/>`,
-    circle: `<circle cx="50" cy="50" r="40" fill="${c}"/><text x="50" y="78" font-size="16" text-anchor="middle" fill="#1b1a24">⚂</text>`,
+    circle: `<circle cx="50" cy="50" r="40" fill="${c}"/><text x="50" y="78" font-size="16" text-anchor="middle" fill="#000000">⚂</text>`,
     eye: `<ellipse cx="50" cy="50" rx="44" ry="28" fill="${c}"/>`,
     spikes: `<polygon points="50,4 61,36 96,36 68,56 79,92 50,70 21,92 32,56 4,36 39,36" fill="${c}"/>`,
     crown: `<polygon points="8,86 8,28 30,50 50,14 70,50 92,28 92,86" fill="${c}"/>`,
@@ -128,17 +128,17 @@ function portrait(enemyId) {
     slope: `<path d="M4,94 C16,94 18,30 50,22 C70,17 84,14 96,12 L96,96 L4,96 Z" fill="${c}"/>`,
     horn: `<path d="M4,44 Q52,46 96,6 L96,94 Q52,54 4,56 Z" fill="${c}"/><ellipse cx="96" cy="50" rx="5" ry="44" fill="${c}" opacity="0.6"/>`,
     bell: `<path d="M2,92 C26,92 34,14 50,14 C66,14 74,92 98,92 Z" fill="${c}"/>`,
-    bars: `<rect x="6" y="36" width="30" height="58" fill="${c}"/><rect x="36" y="12" width="28" height="82" fill="${c}"/><rect x="64" y="48" width="30" height="46" fill="${c}"/><g stroke="#1b1a24" stroke-width="2" opacity="0.3"><line x1="36" y1="36" x2="36" y2="94"/><line x1="64" y1="48" x2="64" y2="94"/></g>`,
+    bars: `<rect x="6" y="36" width="30" height="58" fill="${c}"/><rect x="36" y="12" width="28" height="82" fill="${c}"/><rect x="64" y="48" width="30" height="46" fill="${c}"/><g stroke="#000000" stroke-width="2" opacity="0.3"><line x1="36" y1="36" x2="36" y2="94"/><line x1="64" y1="48" x2="64" y2="94"/></g>`,
     stairs: `<polygon points="4,96 4,70 26,70 26,44 50,44 50,24 74,24 74,4 96,4 96,96" fill="${c}"/>`,
     loop: `<path d="M50,10 A40,40 0 1,1 16,29" fill="none" stroke="${c}" stroke-width="14"/><polygon points="2,24 30,20 18,46" fill="${c}"/><circle cx="50" cy="50" r="26" fill="${c}" opacity="0.35"/>`,
-    domino: `<rect x="14" y="10" width="40" height="76" rx="6" fill="${c}" opacity="0.5" transform="rotate(-16 34 86)"/><rect x="26" y="8" width="50" height="88" rx="7" fill="${c}"/><line x1="30" y1="34" x2="72" y2="34" stroke="#1b1a24" stroke-width="2" opacity="0.35"/><g fill="#1b1a24" opacity="0.35"><circle cx="40" cy="21" r="4"/><circle cx="62" cy="21" r="4"/></g>`,
+    domino: `<rect x="14" y="10" width="40" height="76" rx="6" fill="${c}" opacity="0.5" transform="rotate(-16 34 86)"/><rect x="26" y="8" width="50" height="88" rx="7" fill="${c}"/><line x1="30" y1="34" x2="72" y2="34" stroke="#000000" stroke-width="2" opacity="0.35"/><g fill="#000000" opacity="0.35"><circle cx="40" cy="21" r="4"/><circle cx="62" cy="21" r="4"/></g>`,
     arrows: `<g stroke="${c}" stroke-width="5"><line x1="14" y1="20" x2="40" y2="34"/><line x1="14" y1="84" x2="40" y2="72"/></g><circle cx="14" cy="20" r="10" fill="${c}"/><circle cx="14" cy="84" r="10" fill="${c}"/><circle cx="56" cy="54" r="34" fill="${c}"/>`,
     nested: `<circle cx="50" cy="50" r="46" fill="${c}" opacity="0.45"/><circle cx="50" cy="56" r="30" fill="${c}"/><g fill="${c}"><circle cx="20" cy="22" r="5"/><circle cx="80" cy="22" r="5"/><circle cx="50" cy="12" r="5"/></g>`,
-    hotel: `<rect x="16" y="8" width="68" height="88" rx="5" fill="${c}"/><g fill="#1b1a24" opacity="0.35"><rect x="26" y="16" width="10" height="10"/><rect x="45" y="16" width="10" height="10"/><rect x="64" y="16" width="10" height="10"/><rect x="26" y="74" width="10" height="10"/><rect x="64" y="74" width="10" height="10"/></g>`,
+    hotel: `<rect x="16" y="8" width="68" height="88" rx="5" fill="${c}"/><g fill="#000000" opacity="0.35"><rect x="26" y="16" width="10" height="10"/><rect x="45" y="16" width="10" height="10"/><rect x="64" y="16" width="10" height="10"/><rect x="26" y="74" width="10" height="10"/><rect x="64" y="74" width="10" height="10"/></g>`,
   }[e.shape];
   const eyes = e.shape === "eye"
-    ? `<circle cx="50" cy="50" r="13" fill="#1b1a24"/><circle cx="54" cy="46" r="4" fill="#fff"/>`
-    : `<circle cx="38" cy="54" r="6" fill="#1b1a24"/><circle cx="62" cy="54" r="6" fill="#1b1a24"/><circle cx="40" cy="52" r="2" fill="#fff"/><circle cx="64" cy="52" r="2" fill="#fff"/>`;
+    ? `<circle cx="50" cy="50" r="13" fill="#000000"/><circle cx="54" cy="46" r="4" fill="#fff"/>`
+    : `<circle cx="38" cy="54" r="6" fill="#000000"/><circle cx="62" cy="54" r="6" fill="#000000"/><circle cx="40" cy="52" r="2" fill="#fff"/><circle cx="64" cy="52" r="2" fill="#fff"/>`;
   return `<svg viewBox="0 0 100 100" aria-label="${esc(e.name)}">${body}${eyes}</svg>`;
 }
 

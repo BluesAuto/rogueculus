@@ -92,4 +92,6 @@ How it's built: each lesson is a function from step number to an SVG string (`js
 
 ## Art
 
+The interface is black and white (17 Dec 2026): black and near-black panels, white text and accents, white primary buttons, and a black-and-white app icon. Three kinds of color stay on purpose: red and green for damage, health, wrong and right; the color coding inside lesson diagrams, where color carries meaning; and the Fallacy placeholder shapes. Colors live in the `:root` variables at the top of `css/style.css`. The previous purple-and-gold theme is kept on the branch `snapshot/before-bw-theme`.
+
 v1 uses geometric placeholder shapes. Each Fallacy has an `art` field in `js/content.js`; set it to an image path (for example `art/gambler.png`) to swap in an illustration, and add that path to the precache list in `sw.js`.
