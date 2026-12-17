@@ -212,7 +212,7 @@ function enemyCard() {
     <div class="info">
       <h3>${esc(e.name)}</h3>
       ${bar("enemy", f.hp, f.maxHp, `${f.hp}/${f.maxHp}`)}
-      <span class="intent">⚡ Charged hit (${f.charge}) in ${left} answer${left === 1 ? "" : "s"} · a miss hits for ${f.atk}</span>
+      <span class="intent">↯ Charged hit (${f.charge}) in ${left} answer${left === 1 ? "" : "s"} · a miss hits for ${f.atk}</span>
     </div>
   </div>
   ${f.turn === 0 && !f.feedback ? `<p class="taunt">“${esc(e.taunt)}”</p>` : ""}
@@ -303,7 +303,7 @@ function problemCard() {
   const skill = SKILL_BY_ID[f.problem.skillId];
   const p = G.problemOf(f.problem);
   const meta = `<div class="meta"><span>${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span><span title="difficulty">${tierDots(f.problem.tier)}</span></div>`;
-  const notesBtn = `<button class="ghost notes-btn" data-act="notes">📖 Notes${f.problem.peeked ? " (opened)" : ""}</button>`;
+  const notesBtn = `<button class="ghost notes-btn" data-act="notes">Notes${f.problem.peeked ? " (opened)" : ""}</button>`;
   const reroll = G.canReroll(run) ? `<button class="ghost small" data-act="reroll">Change of Variables: reroll</button>` : "";
   const code = (p.code ? `<pre class="code">${esc(p.code)}</pre>` : "") + (p.graph ? graphSvg(p.graph) : "");
   const conf = confidenceOn();
@@ -365,9 +365,9 @@ function feedbackCard() {
     lines.push(`<p class="muted small">${fb.taken ? `The Fallacy hits you for ${fb.taken}.` : "No damage taken."}${fb.sureWrong ? "" : " This skill will come back soon with new numbers."}</p>`);
   }
   if (fb.notes.length) lines.push(`<p class="notes">${fb.notes.map(esc).join(" · ")}</p>`);
-  if (fb.chargeTaken) lines.push(`<p>⚡ Charged attack: you take ${fb.chargeTaken}.</p>`);
-  if (fb.chargeBlocked) lines.push(`<p class="notes">⚡ Charged attack cancelled by Orthogonality.</p>`);
-  if (fb.parryPending) lines.push(`<p class="charge">⚡ The Fallacy charges with a proof. Find its first wrong step to parry the ${f.parry.charge}-damage hit.</p>`);
+  if (fb.chargeTaken) lines.push(`<p>↯ Charged attack: you take ${fb.chargeTaken}.</p>`);
+  if (fb.chargeBlocked) lines.push(`<p class="notes">↯ Charged attack cancelled by Orthogonality.</p>`);
+  if (fb.parryPending) lines.push(`<p class="charge">↯ The Fallacy charges with a proof. Find its first wrong step to parry the ${f.parry.charge}-damage hit.</p>`);
   for (const u of fb.unlocks) {
     lines.push(`<div class="card unlock small">${u.kind === "topic" ? `New topic unlocked: <strong>${esc(u.name)}</strong>` : `New skill unlocked: <strong>${esc(u.name)}</strong>`}</div>`);
   }
@@ -400,7 +400,7 @@ function parryCard() {
     <button class="primary" data-act="next">${nextLabel(f)}</button>`;
   return `
   <div class="card parry">
-    <div class="meta"><span>⚡ Broken proof · ${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span></div>
+    <div class="meta"><span>↯ Broken proof · ${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span></div>
     <div class="prompt">${math(pr.problem.prompt)}</div>${code}
     ${done ? "" : `<p class="small muted">The Fallacy's solution says the answer is ${math(`$${pr.claimed.tex()}$`)}. Tap the first step that's wrong.</p>`}
     <div class="proof-steps">${steps}</div>
@@ -594,7 +594,7 @@ function submit(input, call = "sure") {
   }
   if (fb.chargeTaken) {
     setTimeout(() => { hurtFlash(); buzz(60); }, 450);
-    floatText(".bar.hp", `⚡−${fb.chargeTaken}`, "hurt", 450);
+    floatText(".bar.hp", `↯−${fb.chargeTaken}`, "hurt", 450);
   }
   for (const u of fb.unlocks) if (u.kind === "topic") toast(`New topic unlocked: ${esc(u.name)}`);
 }
@@ -610,7 +610,7 @@ function parry(i) {
   } else {
     buzz([40, 60, 40]);
     hurtFlash();
-    floatText(".bar.hp", `⚡−${par.taken}`, "hurt");
+    floatText(".bar.hp", `↯−${par.taken}`, "hurt");
   }
 }
 

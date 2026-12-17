@@ -99,7 +99,7 @@ export const linalgLessons = {
       scene(s, 0, [
         [C(119, 40, 12, "f-none s-green") + C(153, 72, 12, "f-none s-green") + L(128, 48.5, 144, 63.5, "s-green thick"), "draw", 0.3],
         [C(153, 40, 12, "f-none s-red") + C(119, 72, 12, "f-none s-red") + L(144, 48.5, 128, 63.5, "s-red thick"), "draw", 0.9],
-        [T(160, 120, "a·d  −  b·c", "", 18), "fade", 1.3], [T(160, 146, "green diagonal minus red diagonal", "f-muted", 12), "fade", 1.7],
+        [T(160, 120, "a·d  −  b·c", "", 18), "fade", 1.3], [T(160, 146, "main diagonal minus the other one", "f-muted", 12), "fade", 1.7],
       ]) +
       scene(s, 1, [[T(160, 120, "3·4 − 1·2 = 12 − 2 = 10", "f-gold", 17), "fade", 0.2]]) +
       scene(s, 2, [

@@ -47,8 +47,8 @@ export const graphLessons = {
       ]) +
       scene(s, 2, [
         [arrows + Object.entries(p).map(([k, q]) => V(q, k)).join(""), "fade", 0],
-        [T(20, 26, "A: in-degree 2 (blue)", "f-blue", 12, "start"), "fade", 0.6],
-        [T(20, 46, "A: out-degree 1 (red)", "f-red", 12, "start"), "fade", 1.0],
+        [T(20, 26, "A: in-degree 2 (arrows in)", "f-blue", 12, "start"), "fade", 0.6],
+        [T(20, 46, "A: out-degree 1 (arrows out)", "f-red", 12, "start"), "fade", 1.0],
         [T(304, 178, "odd-degree vertices", "f-muted", 11, "end") + T(304, 193, "always come in pairs", "f-muted", 11, "end"), "fade", 1.5],
       ]));
   },
