@@ -1106,3 +1106,68 @@ Object.assign(verifiers, {
     throw new Error(`rf.poset: unknown form ${p.form}`);
   },
 });
+
+// ---------- Automata and languages ----------
+// Strings by listing them, DFAs by running every string through the table,
+// regular expressions with JavaScript's own RegExp, and fewest states by
+// Myhill–Nerode: count prefixes that some ending tells apart.
+const stringsUpTo = (n, abc) => { const out = [""]; let layer = [""]; for (let i = 0; i < n; i++) { layer = layer.flatMap((s) => [...abc].map((c) => s + c)); out.push(...layer); } return out; };
+const exactly = (n, abc) => stringsUpTo(n, abc).filter((s) => s.length === n);
+const runTable = (d, s) => { let q = d.start; for (const c of s) q = d.delta[q][c === "1" ? 1 : 0]; return q; };
+const fullMatch = (re, s) => new RegExp(`^(?:${re})$`).test(s);
+const LANG = {
+  "end in 01": (s) => s.endsWith("01"),
+  "contain 11 somewhere": (s) => s.includes("11"),
+  "have even length": (s) => s.length % 2 === 0,
+  "have at least two 1s": (s) => s.split("1").length - 1 >= 2,
+  "contain no 0 at all": (s) => !s.includes("0"),
+  "start with 1 and end with 0": (s) => s.length >= 2 && s[0] === "1" && s[s.length - 1] === "0",
+  "contain exactly one 1": (s) => s.split("1").length - 1 === 1,
+  "have length at least 2": (s) => s.length >= 2,
+  "never have two 1s in a row": (s) => !s.includes("11"),
+};
+const ones = (s) => s.split("").filter((c) => c === "1").length;
+const DESIGNED = {
+  count1mod: (k) => (s) => ones(s) % k === 0,
+  count0mod: (k) => (s) => (s.length - ones(s)) % k === 0,
+  atleast0: (k) => (s) => s.length - ones(s) >= k,
+  lenmod: (k) => (s) => s.length % k === 0,
+  atleast: (k) => (s) => ones(s) >= k,
+  atmost: (k) => (s) => ones(s) <= k,
+  exactly: (k) => (s) => ones(s) === k,
+  endswith: (w) => (s) => s.endsWith(w),
+  contains: (w) => (s) => s.includes(w),
+  startswith: (w) => (s) => s.startsWith(w),
+  evenEven: () => (s) => (s.length - ones(s)) % 2 === 0 && ones(s) % 2 === 0,
+  divisible: (k) => (s) => [...s].reduce((v, c) => (2 * v + Number(c)) % k, 0) === 0,
+};
+
+Object.assign(verifiers, {
+  "fa.strings": (p) => {
+    const abc = "abcdefghijklmnopqrstuvwxyz".slice(0, p.k ?? 2);
+    if (p.form === "exact") return F(exactly(p.n, abc).length);
+    if (p.form === "atmost") return F(stringsUpTo(p.n, abc).length);
+    const subs = (w) => { const out = new Set(); for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= w.length; j++) out.add(w.slice(i, j)); return out; };
+    if (p.form === "substrings" || p.form === "distinctSubs") return F(subs(p.word).size);
+    if (p.form === "prefixes") return F(new Set(Array.from({ length: p.word.length + 1 }, (_, i) => p.word.slice(0, i))).size);
+    if (p.form === "ends") return F(exactly(p.len, "01").filter((s) => s[0] === p.a && s[s.length - 1] === p.b).length);
+    if (p.form === "concat") return F(new Set(p.L1.flatMap((x) => p.L2.map((y) => x + y))).size);
+    throw new Error(`fa.strings: unknown form ${p.form}`);
+  },
+  "fa.run": (p) => {
+    if (p.form === "end") return runTable(p.d, p.s);
+    return onlyIndex(p.options.map((s) => p.d.accept.includes(runTable(p.d, s))), "fa.run");
+  },
+  "fa.count": (p) => F(exactly(p.n, "01").filter((s) => p.d.accept.includes(runTable(p.d, s))).length),
+  "fa.regex": (p) => {
+    if (p.form === "describe") {
+      const all = stringsUpTo(8, "01"), want = LANG[p.lang];
+      return onlyIndex(p.options.map((re) => all.every((s) => fullMatch(re, s) === want(s))), "fa.regex");
+    }
+    return onlyIndex(p.options.map((s) => fullMatch(p.src, s) === (p.form === "match")), "fa.regex");
+  },
+  "fa.states": (p) => {
+    const inL = DESIGNED[p.form](p.arg), all = stringsUpTo(6, "01");
+    return F(new Set(all.map((x) => all.map((y) => (inL(x + y) ? 1 : 0)).join(""))).size);
+  },
+});

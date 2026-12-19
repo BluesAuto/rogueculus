@@ -15,6 +15,7 @@ import { recurLessons } from "./recur.js";
 import { relationsLessons } from "./relations.js";
 import { treeLessons } from "./trees.js";
 import { booleanLessons } from "./boolean.js";
+import { automataLessons } from "./automata.js";
 
 export const LESSONS = {
   ...foundationLessons,
@@ -31,4 +32,5 @@ export const LESSONS = {
   ...relationsLessons,
   ...treeLessons,
   ...booleanLessons,
+  ...automataLessons,
 };

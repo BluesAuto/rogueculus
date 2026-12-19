@@ -255,6 +255,8 @@ svg.graph .w text { fill: var(--gold); font: 700 13px var(--sans); }
 .choices.words button { font-size: 16px; min-height: 52px; text-align: left; padding: 10px 16px; line-height: 1.35; }
 .display { overflow-x: auto; margin: 2px 0 4px; }
 .display .katex-display { margin: 0.4em 0; }
+.choices.code { grid-template-columns: 1fr; gap: 8px; }
+.choices.code button { font: 600 17px ui-monospace, "Cascadia Mono", Consolas, monospace; text-align: left; padding: 10px 16px; min-height: 48px; overflow-wrap: anywhere; }
 .choices.seq button { font: 600 18px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.5px; }
 
 /* ---------- Animated lessons (js/lessons) ---------- */

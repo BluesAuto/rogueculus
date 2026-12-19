@@ -93,4 +93,10 @@ export const USES = {
   "ba.gates": "Every CPU is built from billions of gates. NAND alone can build all the others, which is why it's the workhorse of flash memory and chip design.",
   "ba.sop": "Turning a table of desired outputs into a formula is how you design a circuit, or a feature flag rule, from a spec of which cases should be on.",
   "ba.kmap": "K-maps shrink the logic for small circuits such as 7-segment display decoders by hand. Fewer terms means fewer gates, less power and less chip area.",
+  // Automata and languages
+  "fa.strings": "A 6-character lowercase password has $26^6$, about 309 million, options. Search engines and compilers treat text as strings over an alphabet, and tokenizers split it into substrings.",
+  "fa.run": "Lexers, vending machines, traffic lights and network protocols like TCP are finite automata: each input moves them from one state to the next.",
+  "fa.count": "Counting paths through a state machine is how you count valid inputs, like phone numbers with no 3 repeated digits. It's the same as taking powers of a matrix.",
+  "fa.regex": "Python's `re` module, grep, and form validation for emails and phone numbers all use regular expressions. Every one of them is a finite automaton underneath.",
+  "fa.states": "Fewer states means smaller, faster lexers and protocol checkers. Tools minimize DFAs automatically, using the same \"can some ending tell them apart?\" test.",
 };
