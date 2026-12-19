@@ -1050,3 +1050,59 @@ Object.assign(verifiers, {
     throw new Error("ba.kmap: no cover");
   },
 });
+
+// ---------- Binomial theorem ----------
+// Multiply the two-term base out n times, keeping a map from power to coefficient.
+function expand(b, n) {
+  let poly = new Map([[0, 1n]]);
+  for (let i = 0; i < n; i++) {
+    const next = new Map();
+    for (const [e, c] of poly) for (const [tc, te] of b) next.set(e + te, (next.get(e + te) ?? 0n) + c * BigInt(tc));
+    poly = next;
+  }
+  return poly;
+}
+Object.assign(verifiers, {
+  "c.binom": (p) => {
+    if (p.form === "rowsum") { let count = 0; for (let m = 0; m < 2 ** p.n; m++) count++; return F(count); }
+    if (p.form === "pascal") { let count = 0; for (let m = 0; m < 2 ** p.n; m++) { let bits = 0; for (let x = m; x; x >>= 1) bits += x & 1; if (bits === p.k) count++; } return F(count); }
+    const poly = expand(p.b, p.n);
+    if (p.form === "coefsum") return new Frac([...poly.values()].reduce((s, c) => s + c, 0n), 1n);
+    return new Frac(poly.get(p.k) ?? 0n, 1n);
+  },
+});
+
+// ---------- Partial orders ----------
+// Divisors by trial division, covers by checking for anything in between,
+// chains by depth-first search, and orderings by trying every permutation.
+function allPerms(arr) {
+  if (arr.length <= 1) return [arr];
+  return arr.flatMap((x, i) => allPerms([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p]));
+}
+function coverCount(items, le) {
+  let edges = 0;
+  for (const a of items) for (const b of items) {
+    if (a === b || !le(a, b)) continue;
+    if (!items.some((c) => c !== a && c !== b && le(a, c) && le(c, b))) edges++;
+  }
+  return edges;
+}
+Object.assign(verifiers, {
+  "rf.poset": (p) => {
+    const divides = (a, b) => b % a === 0;
+    if (p.form === "hasse") return F(coverCount(range(1, p.n).filter((d) => p.n % d === 0), divides));
+    if (p.form === "minimal") return F(p.S.filter((a) => p.S.every((b) => b === a || !divides(b, a))).length);
+    if (p.form === "maximal") return F(p.S.filter((a) => p.S.every((b) => b === a || !divides(a, b))).length);
+    if (p.form === "chain") {
+      const D = range(1, p.n).filter((d) => p.n % d === 0);
+      const longest = (a) => 1 + Math.max(0, ...D.filter((b) => b !== a && divides(a, b)).map(longest));
+      return F(longest(1));
+    }
+    if (p.form === "powerset") {
+      const subsets = range(0, 2 ** p.k - 1);
+      return F(coverCount(subsets, (a, b) => (a & b) === a));
+    }
+    if (p.form === "linext") return F(allPerms(p.S).filter((order) => order.every((a, i) => order.slice(0, i).every((b) => !divides(a, b) || a === b))).length);
+    throw new Error(`rf.poset: unknown form ${p.form}`);
+  },
+});

@@ -8,6 +8,29 @@
 import { F, nPr, nCr, factorial } from "../frac.js";
 
 const fmt = (n) => Number(n).toLocaleString("en-US");
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+
+// ---------- binomial theorem ----------
+// A two-term base is [[coef, power], [coef, power]], like 2x − 1 = [[2, 1], [-1, 0]].
+function termTex([c, e], first) {
+  const sign = c < 0 ? (first ? "-" : " - ") : first ? "" : " + ";
+  const a = Math.abs(c);
+  if (e === 0) return `${sign}${a}`;
+  const xp = Math.abs(e) === 1 ? "x" : `x^{${Math.abs(e)}}`;
+  if (e < 0) return `${sign}\\frac{${a}}{${xp}}`;
+  return `${sign}${a === 1 ? "" : a}${xp}`;
+}
+const baseTex = (b) => `(${termTex(b[0], true)}${termTex(b[1], false)})`;
+// Coefficient of x^k in (c1 x^e1 + c2 x^e2)^n: pick the first term j times.
+function coefOf(b, n, k) {
+  let total = 0n;
+  for (let j = 0; j <= n; j++) {
+    if (b[0][1] * j + b[1][1] * (n - j) !== k) continue;
+    total += nCr(n, j) * BigInt(b[0][0]) ** BigInt(j) * BigInt(b[1][0]) ** BigInt(n - j);
+  }
+  return total;
+}
+const xPow = (k) => (k === 0 ? "the constant term" : `the coefficient of $x${k === 1 ? "" : `^{${k}}`}$`);
 
 export const countingSkills = [
   {
@@ -367,6 +390,85 @@ export const countingSkills = [
           `${w.length} letters, with repeats: ${reps.map(([ch, c]) => `${ch}×${c}`).join(", ")}.`,
           `$\\frac{${w.length}!}{${denomTex}} = \\frac{${fmt(factorial(w.length))}}{${denom}} = ${fmt(total)}$.`,
         ],
+      };
+    },
+  },
+
+  {
+    id: "c.binom",
+    topic: "counting",
+    name: "Binomial theorem",
+    kind: "numeric",
+    primer: {
+      title: "Binomial theorem",
+      problem: "What is the coefficient of $x^2$ in $(1 + x)^5$?",
+      steps: [
+        "$(1 + x)^5$ is five copies of $(1 + x)$ multiplied together. Each term of the answer picks $1$ or $x$ from every copy, and $x^2$ comes from picking $x$ in exactly 2 of the 5.",
+        "There are $\\binom{5}{2} = 10$ ways to choose those 2 copies, so the coefficient is 10. Row 5 of Pascal's triangle, 1 5 10 10 5 1, lists them all.",
+        "In general $(a + b)^n = \\sum_k \\binom{n}{k} a^k b^{n-k}$. Numbers in front ride along: in $(2x + 1)^4$ the $x^3$ coefficient is $\\binom{4}{3} \\cdot 2^3 = 32$.",
+      ],
+      answer: "10",
+    },
+    gen(rng, tier) {
+      if (tier === 1) {
+        const n = rng.int(4, 10);
+        if (rng.next() < 0.25) {
+          return {
+            prompt: `What is $\\binom{${n}}{0} + \\binom{${n}}{1} + \\cdots + \\binom{${n}}{${n}}$?`,
+            answer: F(2 ** n), params: { form: "rowsum", n },
+            solution: ["Set $x = 1$ in $(1 + x)^n$: every coefficient gets added up.", `$2^{${n}} = ${2 ** n}$. (It also counts all subsets of ${n} things.)`],
+          };
+        }
+        const k = rng.int(1, n - 1), b = [[1, 1], [1, 0]];
+        const c = coefOf(b, n, k);
+        return {
+          prompt: `What is ${xPow(k)} in $(x + 1)^{${n}}$?`,
+          answer: F(c), params: { form: "coef", b, n, k },
+          solution: [`Pick $x$ from ${k} of the ${n} factors and $1$ from the rest.`, `$\\binom{${n}}{${k}} = ${c}$.`],
+        };
+      }
+      if (tier === 2) {
+        if (rng.next() < 0.3) {
+          const n = rng.int(6, 12), k = rng.int(2, n - 2);
+          const a = nCr(n - 1, k - 1), bb = nCr(n - 1, k);
+          return {
+            prompt: `$\\binom{${n - 1}}{${k - 1}} = ${a}$ and $\\binom{${n - 1}}{${k}} = ${bb}$. What is $\\binom{${n}}{${k}}$?`,
+            answer: F(a + bb), params: { form: "pascal", n, k },
+            solution: ["Pascal's rule: each entry is the sum of the two above it, $\\binom{n}{k} = \\binom{n-1}{k-1} + \\binom{n-1}{k}$.", `$${a} + ${bb} = ${a + bb}$.`],
+          };
+        }
+        const b = [[rng.pick([1, 2, 3]), 1], [rng.pick([1, 2, -1, -2]), 0]];
+        if (b[0][0] === 1 && b[1][0] === 1) b[0][0] = 2;
+        const n = rng.int(3, b[0][0] === 3 ? 4 : 6), k = rng.int(1, n - 1);
+        const c = coefOf(b, n, k);
+        return {
+          prompt: `What is ${xPow(k)} in $${baseTex(b)}^{${n}}$?`,
+          answer: F(c), params: { form: "coef", b, n, k },
+          solution: [`Choose which ${k} of the ${n} factors give the $x$ term: $\\binom{${n}}{${k}}$ ways, each worth $${b[0][0] < 0 ? `(${b[0][0]})` : b[0][0]}^{${k}} \\cdot ${b[1][0] < 0 ? `(${b[1][0]})` : b[1][0]}^{${n - k}}$.`, `$\\binom{${n}}{${k}} \\cdot ${b[0][0] ** k} \\cdot ${b[1][0] ** (n - k) < 0 ? `(${b[1][0] ** (n - k)})` : b[1][0] ** (n - k)} = ${c}$.`],
+        };
+      }
+      const r = rng.next();
+      if (r < 0.35) {
+        const n = rng.int(4, 12), b = [[rng.pick([1, 2, 3]), 1], [rng.pick([1, 2, -1, -2, -3]), 0]];
+        const sum = (b[0][0] + b[1][0]) ** n;
+        return {
+          prompt: `What is the sum of all the coefficients of $${baseTex(b)}^{${n}}$ once it's multiplied out?`,
+          answer: F(sum), params: { form: "coefsum", b, n },
+          solution: ["Setting $x = 1$ turns every term into its coefficient, so the sum is the value at $x = 1$.", `$(${b[0][0]} ${b[1][0] < 0 ? "-" : "+"} ${Math.abs(b[1][0])})^{${n}} = ${b[0][0] + b[1][0] < 0 ? `(${b[0][0] + b[1][0]})` : b[0][0] + b[1][0]}^{${n}} = ${sum}$.`],
+        };
+      }
+      // Powers that cancel: x and 1/x, or x^2 and 1/x.
+      const kind = rng.pick(["inv", "inv", "sq"]);
+      let b, n, k;
+      if (kind === "inv") { n = 2 * rng.int(2, 5); b = [[1, 1], [rng.pick([1, 1, 2, -1]), -1]]; k = rng.pick([0, 0, 2]); }
+      else { n = 3 * rng.int(1, 3); b = [[1, 2], [rng.pick([1, 2, -1]), -1]]; k = 0; }
+      // Make sure the target power really appears: j·e1 + (n − j)·e2 = k.
+      const j = range(0, n).find((x) => b[0][1] * x + b[1][1] * (n - x) === k);
+      const c = coefOf(b, n, k);
+      return {
+        prompt: `What is ${xPow(k)} in $${baseTex(b)}^{${n}}$?`,
+        answer: F(c), params: { form: "coef", b, n, k },
+        solution: [`Taking the first term $j$ times leaves the power $${b[0][1] === 1 ? "" : b[0][1]}j - (${n} - j)$. For $x^{${k}}$ that needs $j = ${j}$.`, `$\\binom{${n}}{${j}}${b[1][0] === 1 ? "" : ` \\cdot ${b[1][0] < 0 ? `(${b[1][0]})` : b[1][0]}^{${n - j}}`} = ${c}$.`],
       };
     },
   },

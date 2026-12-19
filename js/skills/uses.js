@@ -25,6 +25,7 @@ export const USES = {
   "c.comb": "A round-robin tournament of n players has $\\binom{n}{2}$ matches. Choosing k features out of n for a model, or the odds of a lotto ticket, are combinations.",
   "c.order": "The first question in any counting problem: does order matter? Passwords and rankings: yes. Teams, lotto picks and feature subsets: no.",
   "c.anagram": "Counting distinct arrangements with repeats shows up in DNA sequences, scheduling identical jobs, and pruning duplicate states in search algorithms.",
+  "c.binom": "The binomial theorem gives the odds of exactly k successes in n tries, and $(1 + r)^n$ is compound interest. Pascal's triangle also counts paths in a grid.",
   // Probability
   "p.basic": "Loot-drop rates in games, random sampling for surveys, and splitting users into A/B test groups all start from favorable over total.",
   "p.coins": "\"Exactly k out of n\" covers k of n packets arriving, k of n flaky tests failing, or k of n users clicking. It's the binomial distribution.",
@@ -79,6 +80,7 @@ export const USES = {
   "rf.props": "Java's sort can crash with \"Comparison method violates its general contract\" when a comparator isn't transitive. Sorting assumes a well-behaved relation.",
   "rf.classes": "Hash table buckets and SQL `GROUP BY` both split data into equivalence classes: rows with the same key land together.",
   "rf.pigeon": "Hash collisions are unavoidable once there are more inputs than hash values, and no lossless compressor can shrink every file. Both are pigeonhole.",
+  "rf.poset": "Build tools like make and package managers order tasks by a partial order: a dependency must come first. A topological sort is one valid build order.",
   // Trees
   "t.size": "A balanced tree of height 30 can hold over 2 billion keys, so a search touches at most 31 of them. Database B-trees push the same idea with hundreds of children per node.",
   "t.traverse": "Inorder on a search tree lists keys in sorted order. Deleting a folder tree is postorder (contents first), and copying or saving one to a file is preorder.",
