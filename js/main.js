@@ -11,6 +11,7 @@ import { TOPICS, SKILL_BY_ID, TOPIC_BY_ID } from "./skills/index.js";
 import { reachable } from "./map.js";
 import * as S from "./save.js";
 import { evaluateExpression, parseAnswer } from "./frac.js";
+import * as C from "./calc.js";
 
 const app = document.getElementById("app");
 let profile = S.loadProfile();
@@ -27,6 +28,10 @@ let notesFrom = "problem"; // "problem" (peeked mid-question) or "feedback" (aft
 let libOpen = null; // which page is expanded in the Notes library
 const lessonAt = {}; // skill id -> which worked-example step the lesson is showing
 let picked = null; // { seed, i }: the option tapped on a choice problem, waiting for Sure or Guess
+let calc = C.newCalc(); // the scratch calculator, kept per question (see calcContext)
+let calcKey = null; // which question `calc` belongs to
+let calcOpen = false;
+let calcIn = false; // slide the panel in on the render that opens it
 const confidenceOn = () => profile.settings.confidence !== false;
 
 // ---------- helpers ----------
@@ -318,10 +323,15 @@ function problemCard() {
     <div class="input-zone"><div class="choices${p.choiceStyle ? ` ${p.choiceStyle}` : ""}">${opts}</div>
     ${calls}${reroll}</div>`;
   }
+  const card = `<div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}${notesBtn}</div>`;
+  if (calcOpen) return `${card}<div class="input-zone">${calcPanel(skill, true)}</div>`;
   return `
-  <div class="card problem">${meta}<div class="prompt">${math(p.prompt)}</div>${code}${notesBtn}</div>
+  ${card}
   <div class="input-zone">
-  <div class="answer-line ${typed ? "" : "empty"}">${typed ? `${esc(pretty(typed))}${skill.numbersOnly ? "" : preview(typed)}` : skill.numbersOnly ? "Type a number or fraction (no expressions here)" : "Number, fraction or expression"}</div>
+  <div class="answer-row">
+    <div class="answer-line ${typed ? "" : "empty"}">${typed ? `${esc(pretty(typed))}${skill.numbersOnly ? "" : preview(typed)}` : skill.numbersOnly ? "Plain number or fraction only" : "Number, fraction or expression"}</div>
+    ${calcButton(skill)}
+  </div>
   <div class="keypad">
     ${KEYS.map((k) => {
       const off = skill.numbersOnly && EXPR_ONLY.includes(k);
@@ -339,6 +349,101 @@ function callButtons(act, disabled, i = "") {
     <button class="guess" data-act="${act}" data-call="guess" data-i="${i}" ${off}>Guess<span>no risk, no mastery gain</span></button>
     <button class="primary" data-act="${act}" data-call="sure" data-i="${i}" ${off}>Sure<span>+${G.SURE_BONUS} damage, +${G.SURE_PENALTY} if wrong</span></button>
   </div>`;
+}
+
+// ---------- the scratch calculator ----------
+
+// The calculator belongs to the question on screen: a typed-answer problem or
+// a broken proof. Its key changes with the question, which starts a fresh one.
+function calcContext() {
+  const f = run?.fight;
+  if (screen !== "run" || run.phase !== "fight" || !f) return null;
+  if (f.parry?.active) return f.parry.chosen == null ? { key: `p${f.parry.seed}`, skill: SKILL_BY_ID[f.parry.skillId] } : null;
+  if (f.showPrimer || f.feedback) return null;
+  const skill = SKILL_BY_ID[f.problem.skillId];
+  return skill.kind === "numeric" ? { key: `q${f.problem.seed}`, skill } : null;
+}
+
+// Skills marked numbersOnly (order of operations, fractions, exponents,
+// binary) get no calculator: there the arithmetic is the question.
+function calcButton(skill, cls = "calc-btn") {
+  const label = cls === "calc-btn" ? "🧮<span>Calc</span>" : "🧮 Calculator";
+  return skill.numbersOnly
+    ? `<button class="${cls} off" data-act="calcoff" aria-label="Calculator, off for this skill">${label}</button>`
+    : `<button class="${cls}" data-act="calc" aria-label="Open the calculator">${label}</button>`;
+}
+
+const CALC_FN = [
+  ["C(n,k)", "C", "n choose k"], ["P(n,k)", "P", "permutations, k of n"], ["√x", "R", "square root"],
+  ["x²", "sq", "squared"], ["log₂x", "L", "log base 2"], ["log(b,x)", "G", "log base b of x"],
+  ["mod", "%", "mod"], ["gcd", "g", "greatest common divisor"], ["lcm", "l", "least common multiple"],
+  ["floor", "f", "floor"], ["ceil", "c", "ceiling"], [",", ",", "comma"],
+].map(([label, k, aria]) => [label, k, "fx", aria]);
+const CALC_MAIN = [
+  ["AC", "clear", "fn", "clear all"], ["(", "(", "op"], [")", ")", "op"], ["^", "^", "op", "power"], ["⌫", "back", "fn", "delete"],
+  ["7", "7"], ["8", "8"], ["9", "9"], ["!", "!", "op", "factorial"], ["/", "/", "op", "divide"],
+  ["4", "4"], ["5", "5"], ["6", "6"], ["Ans", "ans", "fn", "last result"], ["×", "*", "op", "times"],
+  ["1", "1"], ["2", "2"], ["3", "3"], [".", ".", "", "point"], ["−", "-", "op", "minus"],
+  ["0", "0", "wide"], ["=", "=", "eq wide", "equals"], ["+", "+", "op", "plus"],
+];
+
+// 42, 91/216 as a fraction, ≈ 1.41421, or ≈ 9.33262 × 10^155 for huge whole numbers.
+function calcValue(v) {
+  if (v.f?.isInt()) {
+    const s = v.f.toString(), digits = s.replace("-", "");
+    if (digits.length <= 15) return esc(s);
+    return window.katex.renderToString(`\\approx ${s[0] === "-" ? "-" : ""}${digits[0]}.${digits.slice(1, 6)} \\times 10^{${digits.length - 1}}`);
+  }
+  if (C.showsAsFraction(v)) return window.katex.renderToString(v.f.tex());
+  return esc(C.decimalText(v));
+}
+
+function calcPanel(skill, withUse) {
+  const c = calc;
+  const locked = new Set(C.LOCKED[skill.id] ?? []);
+  const v = C.current(c);
+  const plain = (val) => (val.f ? val.f.toString() : C.decimalText(val));
+  const tape = c.tape.slice(-2).map((t, j, shownTape) => {
+    const i = c.tape.length - shownTape.length + j;
+    return `<button class="tape-line" data-act="ctape" data-i="${i}" aria-label="Reuse ${esc(plain(t.v))}"><span>${esc(C.shown(t.expr))} =</span> <strong>${esc(plain(t.v))}</strong></button>`;
+  }).join("");
+  let top, under = "";
+  if (c.fresh) {
+    top = calcValue(c.ans);
+    if (C.showsAsFraction(c.ans) && !c.ans.f.isInt()) under = esc(C.decimalText(c.ans));
+  } else if (c.expr) {
+    top = esc(C.shown(c.expr));
+    // "= 42", "= 91/216 ≈ 0.421296", or just "≈ 1.41421" when it isn't exact.
+    const plainExact = v?.f && (v.f.isInt() ? v.f.toString().replace("-", "").length <= 15 : C.showsAsFraction(v));
+    if (v) under = plainExact ? `= ${calcValue(v)} ${esc(C.decimalText(v))}` : calcValue(v);
+  }
+  const key = ([label, k, cls = "", aria]) => {
+    const off = locked.has(k);
+    return `<button class="${cls}${off ? " locked" : ""}" data-act="${off ? "clocked" : "ckey"}" data-k="${esc(k)}" data-label="${esc(label)}" aria-label="${esc(aria ?? label)}${off ? ", locked on this skill" : ""}">${label}</button>`;
+  };
+  const useText = v ? C.answerText(v) : "";
+  const canUse = v && !/e/.test(useText);
+  const use = withUse
+    ? `<button class="primary use" data-act="cuse" ${canUse ? "" : "disabled"}><strong>${canUse ? `Use ${esc(pretty(useText))}` : "Use result"}</strong><span>puts it in your answer</span></button>`
+    : "";
+  return `
+  <div class="card calc${calcIn ? " calc-in" : ""}" role="group" aria-label="Calculator">
+    ${tape ? `<div class="tape">${tape}</div>` : ""}
+    <div class="calc-screen">
+      <div class="calc-top${top ? "" : " empty"}">${top || "Scratch work. Nothing here is submitted."}</div>
+      <div class="calc-under${c.error ? " err" : ""}">${c.error ? esc(c.error) : under}</div>
+    </div>
+    <div class="calc-fn">${CALC_FN.map(key).join("")}</div>
+    <div class="calc-keys">${CALC_MAIN.map(key).join("")}</div>
+    <div class="calc-foot${withUse ? "" : " solo"}"><button class="ghost" data-act="cclose">Close</button>${use}</div>
+  </div>`;
+}
+
+// While the calculator is open it takes the enemy card's room, so the
+// question stays on screen. This strip keeps the fight in view.
+function enemyStrip() {
+  const f = run.fight;
+  return `<div class="enemy-strip"><span>${esc(ENEMIES[f.enemyId].name)}</span>${bar("enemy", f.hp, f.maxHp, `${f.hp}/${f.maxHp}`)}</div>`;
 }
 
 function feedbackCard() {
@@ -404,6 +509,7 @@ function parryCard() {
     <div class="prompt">${math(pr.problem.prompt)}</div>${code}
     ${done ? "" : `<p class="small muted">The Fallacy's solution says the answer is ${math(`$${pr.claimed.tex()}$`)}. Tap the first step that's wrong.</p>`}
     <div class="proof-steps">${steps}</div>
+    ${done || calcOpen ? "" : calcButton(skill, "ghost calc-wide")}
     ${result}
   </div>`;
 }
@@ -411,12 +517,12 @@ function parryCard() {
 function fightScreen() {
   const f = run.fight;
   let body;
-  if (f.parry?.active) body = parryCard();
+  if (f.parry?.active) body = parryCard() + (calcOpen ? `<div class="input-zone">${calcPanel(SKILL_BY_ID[f.parry.skillId], false)}</div>` : "");
   else if (f.showPrimer) body = primerCard();
   else if (notesOpen) body = notesCard();
   else if (f.feedback) body = feedbackCard();
   else body = problemCard();
-  return `${hud()}${enemyCard()}${body}`;
+  return `${hud()}${calcOpen && !notesOpen ? enemyStrip() : enemyCard()}${body}`;
 }
 
 function rewardScreen() {
@@ -531,6 +637,8 @@ function viewKey() {
 }
 
 function render() {
+  const ctx = calcContext();
+  if (calcOpen && (!ctx || ctx.key !== calcKey || ctx.skill.numbersOnly)) calcOpen = false;
   let html;
   if (screen === "stats") html = statsScreen();
   else if (screen === "notes") html = notesScreen();
@@ -540,8 +648,11 @@ function render() {
   } else html = titleScreen();
   app.innerHTML = html;
   const view = viewKey();
-  app.className = view !== lastView ? "view-enter" : "";
+  app.className = (view !== lastView ? "view-enter" : "") + (calcOpen ? " calc-mode" : "");
   lastView = view;
+  // On a short screen, bring the whole calculator into view when it opens.
+  if (calcIn) app.querySelector(".calc")?.scrollIntoView({ block: "nearest" });
+  calcIn = false;
   requestAnimationFrame(() => {
     for (const span of app.querySelectorAll(".bar > span[data-pct]")) span.style.width = `${span.dataset.pct}%`;
   });
@@ -662,6 +773,35 @@ const actions = {
   pick: (d) => { picked = { seed: run.fight.problem.seed, i: Number(d.i) }; },
   parry: (d) => { parry(Number(d.i)); return "skip"; },
   reroll: () => { G.reroll(profile, run); typed = ""; shownAt = null; notesOpen = false; },
+  calc: () => {
+    const ctx = calcContext();
+    if (!ctx) return "skip";
+    if (calcKey !== ctx.key) { calc = C.newCalc(); calcKey = ctx.key; }
+    calcOpen = true;
+    calcIn = true;
+  },
+  calcoff: () => {
+    const skill = calcContext()?.skill;
+    toast(`No calculator on ${esc(skill?.name ?? "this skill")}: here the arithmetic is the question.`);
+    return "skip";
+  },
+  clocked: (d) => {
+    toast(`${esc(d.label)} is locked on ${esc(calcContext()?.skill.name ?? "this skill")}: here it would type the answer for you.`);
+    return "skip";
+  },
+  ckey: (d) => { C.press(calc, d.k); },
+  ctape: (d) => { const t = calc.tape[Number(d.i)]; if (t) C.insert(calc, t.v); },
+  cclose: () => { calcOpen = false; },
+  cuse: () => {
+    const v = C.current(calc);
+    if (!v) return "skip";
+    typed = C.answerText(v);
+    calcOpen = false;
+    persist();
+    render();
+    flash(".answer-line", "filled");
+    return "skip";
+  },
   next: () => { G.continueFight(profile, run); shownAt = null; notesOpen = false; },
   reward: (d) => G.chooseReward(profile, run, Number(d.i)),
   rest: () => G.leaveRest(run),
@@ -707,10 +847,21 @@ app.addEventListener("change", (e) => {
 });
 
 // Physical keyboard, handy when testing on a laptop.
+const CALC_KEYBOARD = { "*": "*", x: "*", "/": "/", "+": "+", "-": "-", "^": "^", "!": "!", "%": "%", "(": "(", ")": ")", ",": ",", ".": ".", Enter: "=", "=": "=", Backspace: "back", Delete: "clear" };
 document.addEventListener("keydown", (e) => {
   if (screen !== "run" || run?.phase !== "fight" || e.target.tagName === "TEXTAREA") return;
   const f = run.fight;
   if (notesOpen) { if (e.key === "Enter" || e.key === "Escape") { notesOpen = false; render(); } return; }
+  if (calcOpen && calcContext()?.key === calcKey) {
+    if (e.key === "Escape") { calcOpen = false; render(); return; }
+    const k = /^[0-9]$/.test(e.key) ? e.key : CALC_KEYBOARD[e.key];
+    if (!k) return;
+    e.preventDefault();
+    const locked = C.LOCKED[calcContext().skill.id] ?? [];
+    if (locked.includes(k)) actions.clocked({ label: k === "%" ? "mod" : k });
+    else { C.press(calc, k); render(); }
+    return;
+  }
   if (f.parry?.active) {
     if (f.parry.chosen == null && /^[1-9]$/.test(e.key) && Number(e.key) <= G.proofOf(f.parry).steps.length) parry(Number(e.key) - 1);
     else if (f.parry.chosen != null && e.key === "Enter") { actions.next(); persist(); render(); }
