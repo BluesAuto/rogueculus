@@ -208,6 +208,9 @@ const RECIPES = [
   ["r.closed", "a₀ = 0, aₙ = 3aₙ₋₁ + 2, a₅", "3 ^ 5 - 1 =", F(242)],
   ["rf.funcs", "onto maps from 5 tasks to 4 workers", "4 ^ 5 - C 4 , 1 ) * 3 ^ 5 + C 4 , 2 ) * 2 ^ 5 - C 4 , 3 ) =", F(240)],
   ["rf.pigeon", "people to force shared initials", "26 sq + 1 =", F(677)],
+  ["t.size", "nodes in a perfect binary tree of height 5", "2 ^ 6 - 1 =", F(63)],
+  ["ba.bits", "13 << 3", "13 * 2 ^ 3 =", F(104)],
+  ["fa.strings", "strings of length 1 to 4 over {a, b, c}", "( 3 ^ 5 - 3 ) / ( 3 - 1 ) =", F(120)],
 ];
 
 test("every topic has a worked calculator line", () => {

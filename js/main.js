@@ -139,6 +139,13 @@ function portrait(enemyId) {
     domino: `<rect x="14" y="10" width="40" height="76" rx="6" fill="${c}" opacity="0.5" transform="rotate(-16 34 86)"/><rect x="26" y="8" width="50" height="88" rx="7" fill="${c}"/><line x1="30" y1="34" x2="72" y2="34" stroke="#000000" stroke-width="2" opacity="0.35"/><g fill="#000000" opacity="0.35"><circle cx="40" cy="21" r="4"/><circle cx="62" cy="21" r="4"/></g>`,
     arrows: `<g stroke="${c}" stroke-width="5"><line x1="14" y1="20" x2="40" y2="34"/><line x1="14" y1="84" x2="40" y2="72"/></g><circle cx="14" cy="20" r="10" fill="${c}"/><circle cx="14" cy="84" r="10" fill="${c}"/><circle cx="56" cy="54" r="34" fill="${c}"/>`,
     nested: `<circle cx="50" cy="50" r="46" fill="${c}" opacity="0.45"/><circle cx="50" cy="56" r="30" fill="${c}"/><g fill="${c}"><circle cx="20" cy="22" r="5"/><circle cx="80" cy="22" r="5"/><circle cx="50" cy="12" r="5"/></g>`,
+    tree: `<rect x="42" y="66" width="16" height="30" rx="3" fill="${c}"/><circle cx="50" cy="44" r="38" fill="${c}"/>`,
+    hydra: `<g stroke="${c}" stroke-width="9" stroke-linecap="round"><line x1="50" y1="60" x2="16" y2="22"/><line x1="50" y1="60" x2="50" y2="16"/><line x1="50" y1="60" x2="84" y2="22"/></g><g fill="${c}"><circle cx="16" cy="20" r="10"/><circle cx="50" cy="13" r="10"/><circle cx="84" cy="20" r="10"/></g><ellipse cx="50" cy="68" rx="38" ry="28" fill="${c}"/>`,
+    gate: `<g stroke="${c}" stroke-width="5"><line x1="0" y1="34" x2="12" y2="34"/><line x1="0" y1="66" x2="12" y2="66"/><line x1="84" y1="50" x2="100" y2="50"/></g><path d="M10,14 H48 A36,36 0 0 1 48,86 H10 Z" fill="${c}"/>`,
+    inverter: `<polygon points="6,8 80,50 6,92" fill="${c}"/><circle cx="88" cy="50" r="9" fill="${c}"/>`,
+    states: `<polygon points="0,42 14,56 0,70" fill="${c}"/><circle cx="54" cy="56" r="38" fill="${c}"/><circle cx="54" cy="56" r="29" fill="none" stroke="#000000" stroke-opacity="0.3" stroke-width="3"/>`,
+    star: `<g stroke="${c}" stroke-width="16" stroke-linecap="round"><line x1="50" y1="10" x2="50" y2="90"/><line x1="15" y1="30" x2="85" y2="70"/><line x1="15" y1="70" x2="85" y2="30"/></g><circle cx="50" cy="50" r="26" fill="${c}"/>`,
+    tape: `<polygon points="40,4 60,4 50,22" fill="${c}"/><rect x="2" y="30" width="96" height="46" rx="4" fill="${c}"/><g stroke="#000000" stroke-opacity="0.3" stroke-width="2"><line x1="26" y1="30" x2="26" y2="76"/><line x1="74" y1="30" x2="74" y2="76"/></g>`,
     hotel: `<rect x="16" y="8" width="68" height="88" rx="5" fill="${c}"/><g fill="#000000" opacity="0.35"><rect x="26" y="16" width="10" height="10"/><rect x="45" y="16" width="10" height="10"/><rect x="64" y="16" width="10" height="10"/><rect x="26" y="74" width="10" height="10"/><rect x="64" y="74" width="10" height="10"/></g>`,
   }[e.shape];
   const eyes = e.shape === "eye"
@@ -596,8 +603,7 @@ function statsScreen() {
   <div class="row"><h2 class="grow">Mastery</h2><button class="ghost" data-act="back">Back</button></div>
   ${insightCard()}
   <p class="small muted">Filled squares are your Leitner box (0 to 5). Right on the first try moves a skill up one box (once per run); a miss drops it to box 1. Higher boxes mean harder problems and longer gaps between reviews. 4+ counts as mastered.</p>
-  ${sections}
-  <p class="small muted center">Coming later: modular arithmetic, graphs, derivatives and gradients.</p>`;
+  ${sections}`;
 }
 
 // Calibration (Sure vs Guess) and broken proofs, on the Mastery screen.
