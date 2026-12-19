@@ -2,7 +2,7 @@
 
 An offline math roguelite for CS students. You descend a crumbling library of proofs and defeat **Fallacies** (the Off-by-One, the Gambler, the Commuter) by solving problems across twelve topics: Foundations, Sets & logic, Relations & functions, Counting, Probability, Statistics, Number theory, Graphs, Big-O, Recurrences, Linear algebra, and Calculus for ML. Solving a problem is your attack. Between fights you collect **Lemmas** that bend the rules.
 
-The game drills fluency: problems you can do in your head in 10 to 30 seconds. A miss shows a worked solution, the Notes button reopens a skill's worked example mid-fight, and a Leitner-box system brings weak skills back over the following days. See [docs/DESIGN.md](docs/DESIGN.md) for the design and [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind it.
+The game drills fluency: problems you can do in your head in 10 to 30 seconds. A miss shows a worked solution, the 🧮 Calc button opens a scratch calculator next to the question, the Notes button reopens a skill's worked example mid-fight, and a Leitner-box system brings weak skills back over the following days. See [docs/DESIGN.md](docs/DESIGN.md) for the design and [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind it.
 
 ## Play
 
@@ -36,6 +36,7 @@ The tests check every problem generator's answer key against an independent brut
 | `js/game.js` | Run engine: map, combat, Lemmas, rewards. No DOM, so it's testable |
 | `js/content.js` | Fallacies, Paradoxes and Lemmas. Swap in your own art here |
 | `js/main.js` | The UI: renders state and handles taps |
+| `js/calc.js` | The scratch calculator: exact arithmetic and functions, key handling, and which keys lock on which skill. No DOM |
 | `js/graphview.js` | Draws Graphs problems as SVG |
 | `js/lessons/*.js` | Animated worked examples, one per skill. `kit.js` has the drawing and step helpers |
 | `js/skills/uses.js` | The "Where it's used" tip for every skill |

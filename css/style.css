@@ -336,3 +336,55 @@ svg.lesson .fx-draw :is(polygon, circle, rect, text) { animation: lfade 0.4s eas
 .fixed-list span { display: inline-block; margin: 2px 6px; }
 .fixed-list .fixed { color: var(--green); }
 .fixed-list .unfixed { color: var(--muted); }
+
+/* Scratch calculator (question screen and broken proofs) */
+.answer-row { display: flex; gap: 7px; }
+.answer-row .answer-line { flex: 1; min-width: 0; overflow-x: auto; }
+.calc-btn { flex: none; width: 62px; min-height: 52px; padding: 2px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 20px; line-height: 1.1; background: #1a1a1a; }
+.calc-btn span { font-size: 11px; color: var(--muted); }
+.calc-btn.off, .calc-wide.off { opacity: 0.4; }
+.calc-wide { align-self: flex-start; min-height: 40px; padding: 8px 14px; font-size: 15px; }
+.answer-line.filled { animation: filled 0.6s ease-out; }
+@keyframes filled { 30% { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; } }
+.enemy-strip { display: flex; align-items: center; gap: 10px; font: 600 14px var(--serif); color: var(--muted); }
+.enemy-strip .bar { flex: 1; }
+.calc { display: flex; flex-direction: column; gap: 7px; padding: 10px; }
+.calc.calc-in { animation: sheet 0.28s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes sheet { from { opacity: 0; transform: translateY(28px); } }
+.tape { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.tape-line { min-height: 30px; max-width: 100%; padding: 3px 10px; font-size: 14px; color: var(--muted); background: transparent; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tape-line strong { color: var(--text); }
+.calc-screen { background: var(--well); border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; min-height: 72px; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; text-align: right; gap: 2px; }
+.calc-top { font: 26px var(--serif); letter-spacing: 0.5px; overflow-wrap: anywhere; line-height: 1.25; }
+.calc-top.empty { font: 15px var(--sans); color: var(--muted); letter-spacing: 0; }
+.calc-under { font-size: 16px; color: var(--muted); min-height: 22px; }
+.calc-under.err { color: var(--red); font-size: 14px; }
+.calc-fn { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.calc-fn button { min-height: 38px; padding: 4px 0; font-size: 13px; color: var(--text); background: #161616; border-radius: 10px; white-space: nowrap; }
+.calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.calc-keys button { font-size: 20px; padding: 6px 0; min-height: 44px; transition: transform 0.08s; }
+.calc-keys .op { color: var(--gold); background: #1a1a1a; }
+.calc-keys .fn { font-size: 15px; color: var(--muted); background: #1a1a1a; }
+.calc-keys .wide { grid-column: span 2; }
+.calc-keys .eq { background: #2b2b2b; border-color: var(--gold); font-weight: 700; }
+.calc button.locked { opacity: 0.3; text-decoration: line-through; }
+.calc-foot { display: grid; grid-template-columns: 1fr 1.8fr; gap: 8px; }
+.calc-foot.solo { grid-template-columns: 1fr; }
+.calc-foot button { min-height: 50px; }
+.calc-foot .use { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 8px; min-width: 0; }
+.calc-foot .use strong { font-size: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calc-foot .use span { font-size: 11px; font-weight: 400; opacity: 0.75; }
+/* Short phones: tighter keys and one tape line, so Close and Use stay on screen. */
+@media (max-height: 800px) {
+  .calc { gap: 5px; padding: 8px; }
+  .calc-screen { min-height: 60px; padding: 4px 10px; }
+  .calc-top { font-size: 23px; }
+  .calc-fn { gap: 4px; }
+  .calc-fn button { min-height: 34px; }
+  .calc-keys { gap: 5px; }
+  .calc-keys button { min-height: 40px; padding: 4px 0; }
+  .calc-foot button { min-height: 46px; }
+  .tape-line:not(:last-child) { display: none; }
+}
+/* With the calculator open, drawn graphs shrink a little to leave it room. */
+#app.calc-mode svg.graph { max-height: 170px; }
