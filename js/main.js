@@ -239,7 +239,7 @@ function pageBody(skill) {
     : "";
   return `
     <p>${math(pr.problem)}</p>
-    ${pr.code ? `<pre class="code">${esc(pr.code)}</pre>` : ""}
+    ${figure(pr)}
     <div class="lesson-wrap">${draw ? draw(k) : ""}<ol class="lesson-steps">${steps}</ol>${nav}</div>
     <p><strong>Answer:</strong> ${esc(pr.answer)}</p>
     ${USES[skill.id] ? `<div class="use"><span class="label">Where it's used</span>${rich(USES[skill.id])}</div>` : ""}`;
@@ -303,6 +303,14 @@ function preview(t) {
   return `<span class="preview"> = ${v.isInt() ? v.toString() : window.katex.renderToString(v.tex())}</span>`;
 }
 
+// What sits under a question: a code block, a TeX table such as a K-map or a
+// transition table (`display`), and a drawn graph or tree.
+function figure(p) {
+  return (p.code ? `<pre class="code">${esc(p.code)}</pre>` : "") +
+    (p.display ? `<div class="display">${window.katex.renderToString(p.display, { throwOnError: false, displayMode: true })}</div>` : "") +
+    (p.graph ? graphSvg(p.graph) : "");
+}
+
 function problemCard() {
   const f = run.fight;
   const skill = SKILL_BY_ID[f.problem.skillId];
@@ -310,7 +318,7 @@ function problemCard() {
   const meta = `<div class="meta"><span>${esc(TOPIC_BY_ID[skill.topic].name)} · ${esc(skill.name)}</span><span title="difficulty">${tierDots(f.problem.tier)}</span></div>`;
   const notesBtn = `<button class="ghost notes-btn" data-act="notes">📖 Notes${f.problem.peeked ? " (opened)" : ""}</button>`;
   const reroll = G.canReroll(run) ? `<button class="ghost small" data-act="reroll">Change of Variables: reroll</button>` : "";
-  const code = (p.code ? `<pre class="code">${esc(p.code)}</pre>` : "") + (p.graph ? graphSvg(p.graph) : "");
+  const code = figure(p);
   const conf = confidenceOn();
   if (skill.kind === "choice") {
     const sel = picked?.seed === f.problem.seed ? picked.i : null;
@@ -463,7 +471,7 @@ function feedbackCard() {
   } else {
     lines.push(`<div class="verdict bad">Not quite.</div>`);
     lines.push(`<p>You answered ${yours}. The answer is ${math(answerTex)}.</p>`);
-    if (p.graph) lines.push(graphSvg(p.graph));
+    if (p.graph || p.display) lines.push(figure({ ...p, code: null }));
     lines.push(`<ol>${p.solution.map((s) => `<li>${math(s)}</li>`).join("")}</ol>`);
     if (fb.sureWrong) lines.push(`<p class="sure-wrong">You were sure, so the hit lands ${G.SURE_PENALTY} harder. A confident mistake is the one worth fixing: this skill comes back after just one other problem.</p>`);
     if (LESSONS[skill.id]) lines.push(`<button class="${fb.sureWrong ? "primary" : "ghost"}" data-act="lesson">▶ Watch the worked example</button>`);
@@ -491,7 +499,7 @@ function parryCard() {
   const pr = G.proofOf(par);
   const skill = SKILL_BY_ID[par.skillId];
   const done = par.chosen != null;
-  const code = (pr.problem.code ? `<pre class="code">${esc(pr.problem.code)}</pre>` : "") + (pr.problem.graph ? graphSvg(pr.problem.graph) : "");
+  const code = figure(pr.problem);
   const steps = pr.steps.map((st, i) => {
     const body = `<span class="num">${i + 1}</span><span>${math(st)}</span>`;
     if (!done) return `<button class="proof-step" data-act="parry" data-i="${i}">${body}</button>`;

@@ -140,7 +140,7 @@ function nextProblem(profile, run, rng, { exclude = null } = {}) {
 
 // A short fingerprint of a problem's text, numbers, picture and options.
 export function problemKey(p) {
-  const text = p.prompt + "|" + (p.code ?? "") + "|" + JSON.stringify(p.graph ?? null) + "|" + JSON.stringify(p.choices ?? null);
+  const text = p.prompt + "|" + (p.code ?? "") + "|" + JSON.stringify(p.graph ?? null) + "|" + JSON.stringify(p.choices ?? null) + (p.display ? `|${p.display}` : "");
   let h = 0x811c9dc5; // FNV-1a
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(36);

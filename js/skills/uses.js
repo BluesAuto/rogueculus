@@ -85,4 +85,10 @@ export const USES = {
   "t.bst": "Java's TreeMap and C++'s std::map are balanced search trees. Feed already-sorted keys to a plain BST and it turns into a linked list, so search drops to O(n).",
   "t.heap": "Python's `heapq` keeps a min-heap in a plain list, children at 2i + 1 and 2i + 2. Priority queues, Dijkstra's algorithm and OS task schedulers run on heaps.",
   "t.mst": "The cheapest cable or pipe network that connects every building is an MST. Kruskal also clusters data: stop before the last few edges and the pieces are the clusters.",
+  // Boolean algebra
+  "ba.bits": "Unix file permissions, network subnet masks and game flags pack many on/off values into one integer. `flags & MASK` reads them and `flags | MASK` sets them.",
+  "ba.laws": "Simplifying a condition like `a or (a and b)` down to `a` is absorption. Compilers and chip-design tools apply these same laws to shrink code and circuits.",
+  "ba.gates": "Every CPU is built from billions of gates. NAND alone can build all the others, which is why it's the workhorse of flash memory and chip design.",
+  "ba.sop": "Turning a table of desired outputs into a formula is how you design a circuit, or a feature flag rule, from a spec of which cases should be on.",
+  "ba.kmap": "K-maps shrink the logic for small circuits such as 7-segment display decoders by hand. Fewer terms means fewer gates, less power and less chip area.",
 };

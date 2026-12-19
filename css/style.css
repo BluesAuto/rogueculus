@@ -253,6 +253,8 @@ svg.graph .w text { fill: var(--gold); font: 700 13px var(--sans); }
 .floor { margin: 4px 0 0; font-weight: 600; color: var(--gold); letter-spacing: 0.3px; }
 .choices.words { grid-template-columns: 1fr; gap: 8px; }
 .choices.words button { font-size: 16px; min-height: 52px; text-align: left; padding: 10px 16px; line-height: 1.35; }
+.display { overflow-x: auto; margin: 2px 0 4px; }
+.display .katex-display { margin: 0.4em 0; }
 .choices.seq button { font: 600 18px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.5px; }
 
 /* ---------- Animated lessons (js/lessons) ---------- */

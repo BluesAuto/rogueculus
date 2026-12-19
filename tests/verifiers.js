@@ -976,3 +976,77 @@ Object.assign(verifiers, {
     return F(p.form === "heaviest" ? best.top : best.cost);
   },
 });
+
+// ---------- Boolean algebra ----------
+// Bitwise operations on explicit lists of 16 bits, expressions and circuits by
+// trying every input row, gate trees by pairing signals up, and K-maps by
+// trying every set of rectangles that fits inside the 1s.
+import { parseBool } from "../js/skills/boolean.js";
+
+const toBits16 = (x) => { const out = []; let v = x < 0 ? x + 2 ** 16 : x; for (let i = 0; i < 16; i++) { out.push(v % 2); v = Math.floor(v / 2); } return out; };
+const fromBits16 = (b) => { const v = b.reduce((s, bit, i) => s + bit * 2 ** i, 0); return b[15] ? v - 2 ** 16 : v; };
+const bitwise = (a, b, f) => { const x = toBits16(a), y = toBits16(b); return fromBits16(x.map((bit, i) => f(bit, y[i]))); };
+const BITOP = { "&": (x, y) => (x && y ? 1 : 0), "|": (x, y) => (x || y ? 1 : 0), "^": (x, y) => (x !== y ? 1 : 0) };
+
+const rowsOf = (vars) => Array.from({ length: 2 ** vars.length }, (_, m) => Object.fromEntries(vars.map((v, i) => [v, ((m >> (vars.length - 1 - i)) & 1) === 1])));
+function boolValue(e, env) {
+  if (e.op === "var") return env[e.v];
+  if (e.op === "const") return e.v;
+  if (e.op === "not") return !boolValue(e.a, env);
+  const a = boolValue(e.a, env), b = boolValue(e.b, env);
+  return e.op === "and" ? a && b : e.op === "or" ? a || b : a !== b;
+}
+function gateValue(c, env) {
+  if (typeof c === "string") return env[c];
+  const ins = c.slice(1).map((x) => gateValue(x, env)), ones = ins.filter(Boolean).length;
+  return { AND: ones === ins.length, OR: ones > 0, XOR: ones % 2 === 1, NAND: ones < ins.length, NOR: ones === 0, XNOR: ones % 2 === 0, NOT: ones === 0 }[c[0]];
+}
+
+Object.assign(verifiers, {
+  "ba.bits": (p) => {
+    const b = p.x != null ? toBits16(p.x) : null;
+    switch (p.form) {
+      case "op": return F(bitwise(p.a, p.b, BITOP[p.op]));
+      case "shl": return F(fromBits16([...new Array(p.k).fill(0), ...toBits16(p.a)].slice(0, 16)));
+      case "shr": return F(fromBits16([...toBits16(p.a).slice(p.k), ...new Array(p.k).fill(0)]));
+      case "clearLow": return F(bitwise(p.x, p.x - 1, BITOP["&"]));
+      case "lowBit": return F(bitwise(p.x, -p.x, BITOP["&"]));
+      case "popcount": return F(b.filter(Boolean).length);
+      case "not": return F(fromBits16(b.map((bit) => 1 - bit)));
+      case "setBit": b[p.k] = 1; return F(fromBits16(b));
+      case "clearBit": b[p.k] = 0; return F(fromBits16(b));
+      case "testBit": return F(b[p.k]);
+    }
+    throw new Error(`ba.bits: unknown form ${p.form}`);
+  },
+  "ba.laws": (p) => {
+    const base = parseBool(p.base), rows = rowsOf(["A", "B", "C"]);
+    return onlyIndex(p.options.map((o) => { const e = parseBool(o); return rows.every((env) => boolValue(e, env) === boolValue(base, env)); }), "ba.laws");
+  },
+  "ba.gates": (p) => {
+    if (p.form === "circuit") return F(rowsOf(["A", "B", "C", "D"].slice(0, p.n)).filter((env) => gateValue(p.c, env)).length);
+    if (p.form === "chain") { let signals = p.k, gates = 0; while (signals > 1) { signals--; gates++; } return F(gates); }
+    if (p.form === "depth") { let signals = p.k, layers = 0; while (signals > 1) { signals = Math.floor(signals / 2) + (signals % 2); layers++; } return F(layers); }
+    if (p.form === "mux") { let s = 0; while (2 ** s < p.inputs) s++; return F(s); }
+    if (p.form === "functions") { const tables = new Set(); for (let t = 0; t < 2 ** 2 ** p.n; t++) tables.add(t.toString(2).padStart(2 ** p.n, "0")); return F(tables.size); }
+    throw new Error(`ba.gates: unknown form ${p.form}`);
+  },
+  "ba.sop": (p) => {
+    const vars = ["A", "B", "C"].slice(0, p.n);
+    const want = rowsOf(vars).map((env, m) => (p.ones.includes(m.toString(2).padStart(p.n, "0")) ? 1 : 0)).join("");
+    return onlyIndex(p.options.map((o) => { const e = parseBool(o); return rowsOf(vars).map((env) => (boolValue(e, env) ? 1 : 0)).join("") === want; }), "ba.sop");
+  },
+  "ba.kmap": (p) => {
+    // Every pattern of 0 / 1 / don't-care per input, kept if all its cells are 1s.
+    const patterns = [[]];
+    for (let i = 0; i < p.n; i++) patterns.splice(0, patterns.length, ...patterns.flatMap((q) => [[...q, 0], [...q, 1], [...q, "-"]]));
+    const cellsOf = (q) => Array.from({ length: 2 ** p.n }, (_, m) => m).filter((m) => q.every((x, i) => x === "-" || ((m >> (p.n - 1 - i)) & 1) === x));
+    const groups = patterns.map((q) => ({ cells: cellsOf(q), literals: q.filter((x) => x !== "-").length })).filter((g) => g.cells.every((m) => p.on[m]));
+    const ones = p.on.map((x, m) => (x ? m : -1)).filter((m) => m >= 0);
+    for (let k = 1; k <= ones.length; k++) {
+      const covers = chooseK(groups, k).filter((set) => ones.every((m) => set.some((g) => g.cells.includes(m))));
+      if (covers.length) return F(p.form === "terms" ? k : Math.min(...covers.map((set) => set.reduce((s, g) => s + g.literals, 0))));
+    }
+    throw new Error("ba.kmap: no cover");
+  },
+});
