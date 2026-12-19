@@ -130,6 +130,36 @@ export const ENEMIES = {
     shape: "triangle", color: "#e4c1f9", art: null,
     taunt: "Rock beats scissors, scissors beat paper, so rock beats paper. Obviously.",
   },
+  unbalanced: {
+    name: "The Unbalanced", topic: "trees", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "tree", color: "#b5e48c", art: null,
+    taunt: "I inserted 1, 2, 3, …, 1000 in order. Search is still O(log n), right?",
+  },
+  extraedge: {
+    name: "The Extra Edge", topic: "trees", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "graph", color: "#99d98c", art: null,
+    taunt: "A tree with one more edge is just a bushier tree.",
+  },
+  ampersand: {
+    name: "The Ampersand", topic: "boolean", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "gate", color: "#ffd6a5", art: null,
+    taunt: "1 and 2 are both true, so 1 & 2 must be true too.",
+  },
+  waiter: {
+    name: "The Waiter's Or", topic: "boolean", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "twin", color: "#fdffb6", art: null,
+    taunt: "Soup or salad means never both. So 1 OR 1 is 0.",
+  },
+  counter: {
+    name: "The Infinite Counter", topic: "automata", hp: 15, atk: 5, charge: 4, chargeEvery: 3,
+    shape: "states", color: "#a0c4ff", art: null,
+    taunt: "A finite automaton can check balanced brackets. Just keep adding states.",
+  },
+  greedymatch: {
+    name: "The Greedy Matcher", topic: "automata", hp: 16, atk: 6, charge: 4, chargeEvery: 3,
+    shape: "star", color: "#bdb2ff", art: null,
+    taunt: "a*a can never match aaa. The a* already ate every a.",
+  },
   // Elites
   overfitter: {
     name: "The Overfitter", topic: null, hp: 26, atk: 7, charge: 6, chargeEvery: 3, elite: true,
@@ -192,15 +222,31 @@ export const ENEMIES = {
     shape: "nested", color: "#cdb4db", art: null,
     taunt: "Every number has its own square, yet most numbers aren't squares. Which set is bigger?",
   },
+  hydra: {
+    name: "The Hydra Paradox", topic: "trees", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "hydra", color: "#76c893", art: null,
+    taunt: "Cut off one head and I grow a hundred more. You can never win.",
+  },
+  liar: {
+    name: "The Liar Paradox", topic: "boolean", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "inverter", color: "#ffadad", art: null,
+    taunt: "This sentence is false. Wire a NOT gate into itself and watch me flicker forever.",
+  },
+  berry: {
+    name: "Berry's Paradox", topic: "automata", hp: 44, atk: 8, charge: 7, chargeEvery: 3, boss: true,
+    shape: "tape", color: "#ffc6ff", art: null,
+    taunt: "The smallest number that can't be described in under twelve words. I just described it in eleven.",
+  },
 };
 
 export const NORMAL_ENEMIES = [
   "signerror", "lefttoright", "converse", "doubleneg", "offbyone", "doublecount", "muddler", "gambler", "baserate",
   "optimizer", "constant", "commuter", "singular", "overflow", "primesuspect", "greedy", "wanderer", "vanishing", "overshooter",
   "skewed", "falsecause", "nobase", "recomputer", "unhasher", "intransitive",
+  "unbalanced", "extraedge", "ampersand", "waiter", "counter", "greedymatch",
 ];
 export const ELITE_ENEMIES = ["hasty", "overfitter"];
-export const BOSSES = ["sorites", "birthday", "russell", "zeno", "hilbert", "braess", "gabriel", "simpson", "horses", "galileo"];
+export const BOSSES = ["sorites", "birthday", "russell", "zeno", "hilbert", "braess", "gabriel", "simpson", "horses", "galileo", "hydra", "liar", "berry"];
 
 // Lemmas: passive pages that bend combat around the math.
 // `requires(profile)` gates a Lemma behind mastery; most are open from the start.
@@ -292,6 +338,24 @@ export const LEMMAS = {
     text: "Your first miss in each fight gets undone: your next correct answer heals the damage it dealt.",
     requires: (profile, unlockedTopics) => unlockedTopics.includes("relations"),
     lockedHint: "Unlock the Relations & functions topic.",
+  },
+  balanced: {
+    name: "Balanced Tree",
+    text: "At half HP or more, correct answers deal +2 damage.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("trees"),
+    lockedHint: "Unlock the Trees topic.",
+  },
+  xor: {
+    name: "Exclusive Or",
+    text: "A correct answer deals +3 damage when its topic differs from your previous correct answer's.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("boolean"),
+    lockedHint: "Unlock the Boolean algebra topic.",
+  },
+  accepting: {
+    name: "Accepting State",
+    text: "A correct answer against an enemy below a quarter of its HP finishes it off.",
+    requires: (profile, unlockedTopics) => unlockedTopics.includes("automata"),
+    lockedHint: "Unlock the Automata & languages topic.",
   },
   memoize: {
     name: "Memoize",

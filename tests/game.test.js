@@ -136,6 +136,45 @@ test("Inverse Function, Regression to the Mean and Dynamic Programming", () => {
   assert.equal(run.fight.inverseOwed, 0);
 });
 
+test("Balanced Tree, Exclusive Or and Accepting State", () => {
+  const profile = M.newProfile();
+  const run = G.newRun(profile, 99);
+  run.lemmas.push("balanced", "xor", "accepting");
+  G.enterNode(profile, run, reachable(run.map, null)[0]);
+  G.dismissPrimer(profile, run);
+  run.fight.hp = run.fight.maxHp = 100; // a tough enemy, so no answer here ends the fight
+  const next = () => { G.continueFight(profile, run); if (run.fight.showPrimer) G.dismissPrimer(profile, run); };
+  const topicNow = () => SKILL_BY_ID[run.fight.problem.skillId].topic;
+
+  // Balanced Tree: +2 at full HP. Exclusive Or needs a previous correct answer, so not yet.
+  const first = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.ok(first.notes.includes("Balanced Tree +2"));
+  assert.ok(!first.notes.includes("Exclusive Or +3"));
+
+  // Exclusive Or: +3 when the topic changes. Balanced Tree is off below half HP.
+  next();
+  run.lastTopic = "not-a-topic";
+  run.hp = 16;
+  const topic = topicNow();
+  const second = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.ok(second.notes.includes("Exclusive Or +3"));
+  assert.ok(!second.notes.includes("Balanced Tree +2"));
+  assert.equal(run.lastTopic, topic);
+
+  // Same topic again: no Exclusive Or.
+  next();
+  run.lastTopic = topicNow();
+  const same = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.ok(!same.notes.includes("Exclusive Or +3"));
+
+  // Accepting State: below a quarter of its HP, any correct answer finishes the enemy.
+  next();
+  run.fight.hp = 20;
+  const last = G.submitAnswer(profile, run, correctAnswer(run), null);
+  assert.ok(last.notes.includes("Accepting State: finished off"));
+  assert.equal(run.fight.hp, 0);
+});
+
 test("skills unlock one at a time, topics at 70% over 8 attempts", () => {
   const p = M.newProfile();
   assert.deepEqual(M.unlockedSkills(p), ["f.order"], "only Foundations starts open");

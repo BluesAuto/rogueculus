@@ -45,7 +45,7 @@ Mastery is the only thing that carries over.
 - **Problem difficulty follows mastery** (box 0-1: tier 1, 2-3: tier 2, 4-5: tier 3). Rows and floors make enemies tougher, never the math.
 - Inside a topic, the next skill unlocks after 2 first-try correct answers on the skill before it.
 - A topic unlocks when the topic before it reaches 70% first-try accuracy over at least 8 attempts. A topic you've already practiced stays open even if the order changes later.
-- Order: **Foundations** first, then three tracks: Sets & logic → Counting → Probability → Statistics (with Number theory and Relations & functions branching off Sets & logic, and Graphs off Counting), Big-O → Linear algebra and Big-O → Recurrences, and Calculus for ML.
+- Order: **Foundations** first, then three tracks: Sets & logic → Counting → Probability → Statistics (with Number theory, Relations & functions and Boolean algebra → Automata & languages branching off Sets & logic, and Graphs → Trees off Counting), Big-O → Linear algebra and Big-O → Recurrences, and Calculus for ML.
 - Mastering a skill (box 4+) can add Lemmas to the offer pool.
 
 ## Scope
@@ -58,6 +58,7 @@ Mastery is the only thing that carries over.
 - **Update 6 (11 Dec 2026)**: broken-proof parries, mistake bosses, Sure or Guess (see Learning rules). Parries made fights easier (the bot parries at its own accuracy), so all enemies got 15% more HP and charged hits 50% more damage; Sure's bonus is +1, not +2. That put win rates back where they were. Bots and the balance sim live in `tests/bot.js` and `tools/balance.mjs`.
 - **Update 5.1 (11 Dec 2026)**: Long run mode. New skills come up a little more often. Question pools widened so every skill and tier has at least 20 versions (34 had fewer, some only 2), and recent questions don't repeat.
 - **Update 7 (19 Dec 2026, Mavi's ask)**: the in-question calculator (see Learning rules), so mental math is never the bottleneck and the phone's calculator isn't needed.
+- **Update 8 (19 Dec 2026, Mavi's ask: discrete math for CS)**: 15 topics, 84 skills. Three new topics: **Trees** after Graphs (sizes and heights, traversal orders, binary search trees, heaps as arrays, minimum spanning trees by Kruskal), **Boolean algebra** after Sets & logic (bitwise operators and shifts as Python code, Boolean laws, logic gates and circuits, truth table to formula, Karnaugh maps) and **Automata & languages** after Boolean algebra (counting strings, running a DFA, counting accepted strings, regular expressions, the fewest states a DFA needs). Two new skills in older topics: the binomial theorem (Counting) and partial orders with Hasse diagrams (Relations & functions). Questions can now show a typeset block (a K-map or a DFA's transition table) and top-down tree drawings. 6 new Fallacies, 3 new Paradox bosses (the Hydra, the Liar, Berry's Paradox), 3 new Lemmas (Balanced Tree, Exclusive Or, Accepting State). Calculator: no new locks, since it has no bitwise keys and no key types a new skill's answer by itself. On a profile with everything unlocked, each new Lemma's simulated win rate sits inside the old Lemmas' range.
 - **Suggested next**: Information theory (entropy, cross-entropy, Huffman codes).
 - **Next (suggested)**: a monthly Checkup run that samples every topic, and your own Fallacy illustrations.
 

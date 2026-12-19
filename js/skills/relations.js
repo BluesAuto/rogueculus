@@ -13,6 +13,31 @@ const surjections = (a, b) => {
 const lin = (a, b) => `${a === 1 ? "" : a === -1 ? "-" : a}x${b === 0 ? "" : b > 0 ? ` + ${b}` : ` - ${-b}`}`;
 const paren = (v) => (v < 0 ? `(${v})` : `${v}`);
 
+// ---------- partial orders ----------
+const divisorsOf = (n) => Array.from({ length: n }, (_, i) => i + 1).filter((d) => n % d === 0);
+function primePowers(n) {
+  const out = [];
+  for (let p = 2; n > 1; p++) { let a = 0; while (n % p === 0) { n /= p; a++; } if (a) out.push([p, a]); }
+  return out;
+}
+const factorTex = (n) => primePowers(n).map(([p, a]) => (a > 1 ? `${p}^{${a}}` : `${p}`)).join(" \\cdot ");
+// Linear extensions by counting over subsets: ways[S] = orders of the set S
+// that respect the order, built by adding a maximal element of S last.
+function linearExtensions(items, less) {
+  const n = items.length, ways = new Array(1 << n).fill(0);
+  ways[0] = 1;
+  for (let S = 1; S < 1 << n; S++) {
+    for (let i = 0; i < n; i++) {
+      if (!(S & (1 << i))) continue;
+      const rest = S & ~(1 << i);
+      let ok = true;
+      for (let j = 0; j < n; j++) if (rest & (1 << j) && less(items[i], items[j])) ok = false;
+      if (ok) ways[S] += ways[rest];
+    }
+  }
+  return ways[(1 << n) - 1];
+}
+
 // Relations on numbers, each missing exactly one property (or none).
 const RELATIONS = [
   { id: "even", tier: 1, dom: "the integers", tex: "a - b \\text{ is even}", lacks: "none", why: "$a - a = 0$ is even; $b - a = -(a - b)$; and $(a - b) + (b - c) = a - c$. All three hold." },
@@ -354,6 +379,85 @@ export const relationsSkills = [
         prompt: `Initials are two letters A to Z, like "MR". How many people do you need to be sure that two share the same initials?`,
         answer: F(677), params: { form: "force", k: 676, r: 2 },
         solution: [`There are $26 \\times 26 = 676$ possible initials.`, `So $676 + 1 = 677$ people guarantee a repeat.`],
+      };
+    },
+  },
+
+  {
+    id: "rf.poset",
+    topic: "relations",
+    name: "Partial orders",
+    kind: "numeric",
+    primer: {
+      title: "Partial orders",
+      problem: "Order the divisors of 12 by divisibility. How many edges does its Hasse diagram have?",
+      steps: [
+        "A partial order is reflexive, transitive and antisymmetric: $a \\preceq b$ and $b \\preceq a$ together force $a = b$. Divisibility is one: 2 divides 4, but 4 doesn't divide 2. Some pairs, like 2 and 3, aren't comparable at all.",
+        "A Hasse diagram draws only the covers: $a$ below $b$ with nothing in between. 1–2 is drawn, but 1–4 isn't, because 2 sits between them.",
+        "The divisors 1, 2, 3, 4, 6, 12 have covers 1–2, 1–3, 2–4, 2–6, 3–6, 4–12 and 6–12: 7 edges. Each cover multiplies by one prime.",
+      ],
+      answer: "7",
+    },
+    gen(rng, tier) {
+      const hasse = (n) => {
+        const d = divisorsOf(n), pp = primePowers(n);
+        const edges = pp.reduce((s, [, a], i) => s + a * pp.reduce((t, [, b], j) => (j === i ? t : t * (b + 1)), 1), 0);
+        return {
+          prompt: `Order the divisors of ${n} by divisibility. How many edges does its Hasse diagram have?`,
+          answer: F(edges), params: { form: "hasse", n },
+          solution: [`$${n} = ${factorTex(n)}$, with divisors ${d.join(", ")}.`, `An edge goes from $d$ to $d \\cdot p$ for each prime $p$ that still fits. Counting them: ${edges}.`],
+        };
+      };
+      const someSet = (k, hi) => {
+        let S;
+        do S = rng.shuffle(Array.from({ length: hi - 1 }, (_, i) => i + 2)).slice(0, k).sort((a, b) => a - b);
+        while (!S.some((a) => S.some((b) => a !== b && b % a === 0)));
+        return S;
+      };
+      const extremes = (S, kind) => {
+        const pick = S.filter((a) => !S.some((b) => b !== a && (kind === "minimal" ? a % b === 0 : b % a === 0)));
+        return {
+          prompt: `Order the set $\\{${S.join(", ")}\\}$ by divisibility. How many ${kind} elements does it have (${kind === "minimal" ? "no other element divides them" : "they divide no other element"})?`,
+          answer: F(pick.length), params: { form: kind, S },
+          solution: [kind === "minimal" ? "An element is minimal when nothing else in the set divides it." : "An element is maximal when it divides nothing else in the set.", `${kind[0].toUpperCase() + kind.slice(1)}: ${pick.join(", ")}. That's ${pick.length}.`],
+        };
+      };
+      if (tier === 1) return rng.next() < 0.55 ? hasse(rng.pick([6, 8, 10, 12, 16, 18, 20, 24, 27, 32, 36, 45, 50])) : extremes(someSet(rng.int(5, 6), 20), "minimal");
+      if (tier === 2) {
+        const r = rng.next();
+        if (r < 0.3) return hasse(rng.pick([24, 30, 36, 40, 42, 48, 54, 56, 66, 70, 75, 80, 88, 98]));
+        if (r < 0.55) {
+          const n = rng.int(12, 200), len = primePowers(n).reduce((s, [, a]) => s + a, 0) + 1;
+          return {
+            prompt: `In the divisors of ${n}, ordered by divisibility, how many elements does the longest chain have (each one dividing the next)?`,
+            answer: F(len), params: { form: "chain", n },
+            solution: [`$${n} = ${factorTex(n)}$. Climb from 1 to ${n}, multiplying by one prime at a time.`, `That takes ${len - 1} steps, so the chain has ${len} elements.`],
+          };
+        }
+        if (r < 0.85) return extremes(someSet(6, 30), rng.pick(["minimal", "maximal"]));
+        const k = rng.int(2, 3);
+        return {
+          prompt: `Order the subsets of a ${k}-element set by $\\subseteq$. How many edges does the Hasse diagram have?`,
+          answer: F(k * 2 ** (k - 1)), params: { form: "powerset", k },
+          solution: ["Each edge adds one element to a subset.", `Each of the $2^{${k}}$ subsets has ${k} elements it could add or remove, so $${k} \\cdot 2^{${k}} / 2 = ${k * 2 ** (k - 1)}$ edges.`],
+        };
+      }
+      const r = rng.next();
+      if (r < 0.35) return hasse(rng.pick([60, 72, 84, 90, 96, 100, 108, 120, 126, 132, 150, 180, 210]));
+      if (r < 0.88) {
+        const S = rng.next() < 0.5 ? divisorsOf(rng.pick([6, 8, 10, 12, 18, 20, 28, 45, 50, 63])) : someSet(5, 16);
+        const count = linearExtensions(S, (a, b) => a !== b && b % a === 0);
+        return {
+          prompt: `How many ways can you list $\\{${S.join(", ")}\\}$ so that whenever $a$ divides $b$, $a$ comes before $b$?`,
+          answer: F(count), params: { form: "linext", S },
+          solution: ["These are the topological sorts of the divisibility order. Place the elements one at a time, always choosing among those whose divisors are already placed.", `That gives ${count}.`],
+        };
+      }
+      const k = rng.int(3, 4);
+      return {
+        prompt: `Order the subsets of a ${k}-element set by $\\subseteq$. How many edges does the Hasse diagram have?`,
+        answer: F(k * 2 ** (k - 1)), params: { form: "powerset", k },
+        solution: ["Each edge adds one element to a subset.", `Each of the $2^{${k}}$ subsets has ${k} elements it could add or remove, so $${k} \\cdot 2^{${k}} / 2 = ${k * 2 ** (k - 1)}$ edges.`],
       };
     },
   },

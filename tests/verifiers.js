@@ -843,3 +843,331 @@ Object.assign(verifiers, {
     for (let L = 1; ; L++) if (maxSpread(p.k, L, p.n) >= p.n) return F(L);
   },
 });
+
+// ---------- Trees ----------
+// Sizes by building the trees node by node and counting, traversals with an
+// explicit stack, BSTs with linked nodes, heaps by counting ancestors and by
+// a recursive sink, and spanning trees by trying every set of n − 1 edges.
+
+const perfectTree = (h) => ({ kids: h === 0 ? [] : [perfectTree(h - 1), perfectTree(h - 1)] });
+const countNodes = (t, keep = () => true) => (keep(t) ? 1 : 0) + t.kids.reduce((s, k) => s + countNodes(k, keep), 0);
+const isLeaf = (t) => t.kids.length === 0;
+// A full m-ary tree grown from one leaf, giving the oldest leaf m children each time.
+function grownTree(m, growths) {
+  const root = { kids: [] }, leaves = [root];
+  for (let k = 0; k < growths; k++) {
+    const leaf = leaves.shift();
+    for (let c = 0; c < m; c++) { const kid = { kids: [] }; leaf.kids.push(kid); leaves.push(kid); }
+  }
+  return root;
+}
+const growUntilLeaves = (m, L) => { let k = 0; while (countNodes(grownTree(m, k), isLeaf) < L) k++; return grownTree(m, k); };
+// A complete binary tree of n nodes, filled level by level: each new node hangs
+// off the oldest node that still has room. Nodes keep their fill index.
+function completeTree(n) {
+  const nodes = [{ i: 0, kids: [], parent: null }], open = [nodes[0]];
+  for (let i = 1; i < n; i++) {
+    const p = open[0], node = { i, kids: [], parent: p };
+    p.kids.push(node); nodes.push(node); open.push(node);
+    if (p.kids.length === 2) open.shift();
+  }
+  return nodes;
+}
+
+function stackOrder(left, right, kind) {
+  const out = [];
+  if (kind === "pre") {
+    const st = [0];
+    while (st.length) { const v = st.pop(); out.push(v); if (right[v] >= 0) st.push(right[v]); if (left[v] >= 0) st.push(left[v]); }
+  } else if (kind === "in") {
+    const st = [];
+    let v = 0;
+    while (v >= 0 || st.length) { while (v >= 0) { st.push(v); v = left[v]; } v = st.pop(); out.push(v); v = right[v]; }
+  } else { // postorder is (node, right, left) read backwards
+    const st = [0];
+    while (st.length) { const v = st.pop(); out.unshift(v); if (left[v] >= 0) st.push(left[v]); if (right[v] >= 0) st.push(right[v]); }
+  }
+  return out;
+}
+
+function linkedBst(keys) {
+  const insert = (node, k) => {
+    if (!node) return { k, l: null, r: null };
+    if (k < node.k) node.l = insert(node.l, k); else node.r = insert(node.r, k);
+    return node;
+  };
+  return keys.reduce((root, k) => insert(root, k), null);
+}
+
+function connects(n, edges) {
+  const seen = new Set([0]), stack = [0];
+  while (stack.length) {
+    const u = stack.pop();
+    for (const [a, b] of edges) for (const [x, y] of [[a, b], [b, a]]) if (x === u && !seen.has(y)) { seen.add(y); stack.push(y); }
+  }
+  return seen.size === n;
+}
+function chooseK(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length < k) return [];
+  const [head, ...rest] = arr;
+  return [...chooseK(rest, k - 1).map((c) => [head, ...c]), ...chooseK(rest, k)];
+}
+
+Object.assign(verifiers, {
+  "t.size": (p) => {
+    if (p.form === "perfect") return F(countNodes(perfectTree(p.h)));
+    if (p.form === "leaves") return F(countNodes(perfectTree(p.h), isLeaf));
+    if (p.form === "fullLeaves") return F(countNodes(grownTree(2, p.i), isLeaf));
+    if (p.form === "fullTotal") return F(countNodes(growUntilLeaves(2, p.L)));
+    if (p.form === "mary") return F(countNodes(grownTree(p.m, p.i)));
+    if (p.form === "maryLeaves") return F(countNodes(growUntilLeaves(p.m, p.L), (t) => !isLeaf(t)));
+    if (p.form === "minHeight") { let h = 0; while (countNodes(perfectTree(h)) < p.n) h++; return F(h); }
+    if (p.form === "heapLeaves") return F(completeTree(p.n).filter((t) => !t.kids.length).length);
+    if (p.form === "tournament") { let left = p.p, matches = 0; while (left > 1) { const m = Math.floor(left / 2); matches += m; left -= m; } return F(matches); }
+    throw new Error(`t.size: unknown form ${p.form}`);
+  },
+  "t.traverse": (p) => {
+    const want = stackOrder(p.left, p.right, p.kind).map((v) => p.labels[v]).join(" ");
+    return onlyIndex(p.options.map((o) => o === want), "t.traverse");
+  },
+  "t.bst": (p) => {
+    const root = linkedBst(p.keys);
+    const visits = (x) => { let c = 0; for (let t = root; t; t = x < t.k ? t.l : t.r) { c++; if (t.k === x) break; } return c; };
+    if (p.form === "search" || p.form === "miss") return F(visits(p.x));
+    if (p.form === "height") { let level = [root], h = -1; while (level.length) { h++; level = level.flatMap((t) => [t.l, t.r].filter(Boolean)); } return F(h); }
+    const all = []; const walk = (t) => { if (t) { all.push(t); walk(t.l); walk(t.r); } }; walk(root);
+    if (p.form === "leaves") return F(all.filter((t) => !t.l && !t.r).length);
+    if (p.form === "parent") return F(all.find((t) => t.l?.k === p.x || t.r?.k === p.x).k);
+    if (p.form === "delroot") return F(Math.min(...all.filter((t) => t.k > root.k).map((t) => t.k)));
+    throw new Error(`t.bst: unknown form ${p.form}`);
+  },
+  "t.heap": (p) => {
+    if (p.form === "left" || p.form === "right" || p.form === "parent") {
+      const nodes = completeTree(Math.max(p.i, 1) * 2 + 3);
+      const node = nodes[p.i];
+      return F(p.form === "parent" ? node.parent.i : node.kids[p.form === "left" ? 0 : 1].i);
+    }
+    if (p.form === "insert") {
+      const nodes = completeTree(p.heap.length + 1), anc = [];
+      for (let t = nodes[p.heap.length].parent; t; t = t.parent) anc.unshift(t.i);
+      const bigger = anc.filter((i) => p.heap[i] > p.v);
+      return F(p.ask === "swaps" ? bigger.length : bigger.length ? bigger[0] : p.heap.length);
+    }
+    const a = [p.heap[p.heap.length - 1], ...p.heap.slice(1, -1)];
+    const sink = (i) => {
+      const kids = [2 * i + 1, 2 * i + 2].filter((c) => c < a.length);
+      if (!kids.length) return 0;
+      const c = kids.reduce((m, k) => (a[k] < a[m] ? k : m));
+      if (a[c] >= a[i]) return 0;
+      [a[c], a[i]] = [a[i], a[c]];
+      return 1 + sink(c);
+    };
+    const swaps = sink(0);
+    return F(p.ask === "swaps" ? swaps : a[p.k]);
+  },
+  "t.mst": (p) => {
+    let best = null;
+    for (const set of chooseK(p.g.edges, p.g.n - 1)) {
+      if (!connects(p.g.n, set)) continue;
+      const cost = set.reduce((s, e) => s + e[2], 0);
+      if (!best || cost < best.cost) best = { cost, top: Math.max(...set.map((e) => e[2])) };
+    }
+    return F(p.form === "heaviest" ? best.top : best.cost);
+  },
+});
+
+// ---------- Boolean algebra ----------
+// Bitwise operations on explicit lists of 16 bits, expressions and circuits by
+// trying every input row, gate trees by pairing signals up, and K-maps by
+// trying every set of rectangles that fits inside the 1s.
+import { parseBool } from "../js/skills/boolean.js";
+
+const toBits16 = (x) => { const out = []; let v = x < 0 ? x + 2 ** 16 : x; for (let i = 0; i < 16; i++) { out.push(v % 2); v = Math.floor(v / 2); } return out; };
+const fromBits16 = (b) => { const v = b.reduce((s, bit, i) => s + bit * 2 ** i, 0); return b[15] ? v - 2 ** 16 : v; };
+const bitwise = (a, b, f) => { const x = toBits16(a), y = toBits16(b); return fromBits16(x.map((bit, i) => f(bit, y[i]))); };
+const BITOP = { "&": (x, y) => (x && y ? 1 : 0), "|": (x, y) => (x || y ? 1 : 0), "^": (x, y) => (x !== y ? 1 : 0) };
+
+const rowsOf = (vars) => Array.from({ length: 2 ** vars.length }, (_, m) => Object.fromEntries(vars.map((v, i) => [v, ((m >> (vars.length - 1 - i)) & 1) === 1])));
+function boolValue(e, env) {
+  if (e.op === "var") return env[e.v];
+  if (e.op === "const") return e.v;
+  if (e.op === "not") return !boolValue(e.a, env);
+  const a = boolValue(e.a, env), b = boolValue(e.b, env);
+  return e.op === "and" ? a && b : e.op === "or" ? a || b : a !== b;
+}
+function gateValue(c, env) {
+  if (typeof c === "string") return env[c];
+  const ins = c.slice(1).map((x) => gateValue(x, env)), ones = ins.filter(Boolean).length;
+  return { AND: ones === ins.length, OR: ones > 0, XOR: ones % 2 === 1, NAND: ones < ins.length, NOR: ones === 0, XNOR: ones % 2 === 0, NOT: ones === 0 }[c[0]];
+}
+
+Object.assign(verifiers, {
+  "ba.bits": (p) => {
+    const b = p.x != null ? toBits16(p.x) : null;
+    switch (p.form) {
+      case "op": return F(bitwise(p.a, p.b, BITOP[p.op]));
+      case "shl": return F(fromBits16([...new Array(p.k).fill(0), ...toBits16(p.a)].slice(0, 16)));
+      case "shr": return F(fromBits16([...toBits16(p.a).slice(p.k), ...new Array(p.k).fill(0)]));
+      case "clearLow": return F(bitwise(p.x, p.x - 1, BITOP["&"]));
+      case "lowBit": return F(bitwise(p.x, -p.x, BITOP["&"]));
+      case "popcount": return F(b.filter(Boolean).length);
+      case "not": return F(fromBits16(b.map((bit) => 1 - bit)));
+      case "setBit": b[p.k] = 1; return F(fromBits16(b));
+      case "clearBit": b[p.k] = 0; return F(fromBits16(b));
+      case "testBit": return F(b[p.k]);
+    }
+    throw new Error(`ba.bits: unknown form ${p.form}`);
+  },
+  "ba.laws": (p) => {
+    const base = parseBool(p.base), rows = rowsOf(["A", "B", "C"]);
+    return onlyIndex(p.options.map((o) => { const e = parseBool(o); return rows.every((env) => boolValue(e, env) === boolValue(base, env)); }), "ba.laws");
+  },
+  "ba.gates": (p) => {
+    if (p.form === "circuit") return F(rowsOf(["A", "B", "C", "D"].slice(0, p.n)).filter((env) => gateValue(p.c, env)).length);
+    if (p.form === "chain") { let signals = p.k, gates = 0; while (signals > 1) { signals--; gates++; } return F(gates); }
+    if (p.form === "depth") { let signals = p.k, layers = 0; while (signals > 1) { signals = Math.floor(signals / 2) + (signals % 2); layers++; } return F(layers); }
+    if (p.form === "mux") { let s = 0; while (2 ** s < p.inputs) s++; return F(s); }
+    if (p.form === "functions") { const tables = new Set(); for (let t = 0; t < 2 ** 2 ** p.n; t++) tables.add(t.toString(2).padStart(2 ** p.n, "0")); return F(tables.size); }
+    throw new Error(`ba.gates: unknown form ${p.form}`);
+  },
+  "ba.sop": (p) => {
+    const vars = ["A", "B", "C"].slice(0, p.n);
+    const want = rowsOf(vars).map((env, m) => (p.ones.includes(m.toString(2).padStart(p.n, "0")) ? 1 : 0)).join("");
+    return onlyIndex(p.options.map((o) => { const e = parseBool(o); return rowsOf(vars).map((env) => (boolValue(e, env) ? 1 : 0)).join("") === want; }), "ba.sop");
+  },
+  "ba.kmap": (p) => {
+    // Every pattern of 0 / 1 / don't-care per input, kept if all its cells are 1s.
+    const patterns = [[]];
+    for (let i = 0; i < p.n; i++) patterns.splice(0, patterns.length, ...patterns.flatMap((q) => [[...q, 0], [...q, 1], [...q, "-"]]));
+    const cellsOf = (q) => Array.from({ length: 2 ** p.n }, (_, m) => m).filter((m) => q.every((x, i) => x === "-" || ((m >> (p.n - 1 - i)) & 1) === x));
+    const groups = patterns.map((q) => ({ cells: cellsOf(q), literals: q.filter((x) => x !== "-").length })).filter((g) => g.cells.every((m) => p.on[m]));
+    const ones = p.on.map((x, m) => (x ? m : -1)).filter((m) => m >= 0);
+    for (let k = 1; k <= ones.length; k++) {
+      const covers = chooseK(groups, k).filter((set) => ones.every((m) => set.some((g) => g.cells.includes(m))));
+      if (covers.length) return F(p.form === "terms" ? k : Math.min(...covers.map((set) => set.reduce((s, g) => s + g.literals, 0))));
+    }
+    throw new Error("ba.kmap: no cover");
+  },
+});
+
+// ---------- Binomial theorem ----------
+// Multiply the two-term base out n times, keeping a map from power to coefficient.
+function expand(b, n) {
+  let poly = new Map([[0, 1n]]);
+  for (let i = 0; i < n; i++) {
+    const next = new Map();
+    for (const [e, c] of poly) for (const [tc, te] of b) next.set(e + te, (next.get(e + te) ?? 0n) + c * BigInt(tc));
+    poly = next;
+  }
+  return poly;
+}
+Object.assign(verifiers, {
+  "c.binom": (p) => {
+    if (p.form === "rowsum") { let count = 0; for (let m = 0; m < 2 ** p.n; m++) count++; return F(count); }
+    if (p.form === "pascal") { let count = 0; for (let m = 0; m < 2 ** p.n; m++) { let bits = 0; for (let x = m; x; x >>= 1) bits += x & 1; if (bits === p.k) count++; } return F(count); }
+    const poly = expand(p.b, p.n);
+    if (p.form === "coefsum") return new Frac([...poly.values()].reduce((s, c) => s + c, 0n), 1n);
+    return new Frac(poly.get(p.k) ?? 0n, 1n);
+  },
+});
+
+// ---------- Partial orders ----------
+// Divisors by trial division, covers by checking for anything in between,
+// chains by depth-first search, and orderings by trying every permutation.
+function allPerms(arr) {
+  if (arr.length <= 1) return [arr];
+  return arr.flatMap((x, i) => allPerms([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p]));
+}
+function coverCount(items, le) {
+  let edges = 0;
+  for (const a of items) for (const b of items) {
+    if (a === b || !le(a, b)) continue;
+    if (!items.some((c) => c !== a && c !== b && le(a, c) && le(c, b))) edges++;
+  }
+  return edges;
+}
+Object.assign(verifiers, {
+  "rf.poset": (p) => {
+    const divides = (a, b) => b % a === 0;
+    if (p.form === "hasse") return F(coverCount(range(1, p.n).filter((d) => p.n % d === 0), divides));
+    if (p.form === "minimal") return F(p.S.filter((a) => p.S.every((b) => b === a || !divides(b, a))).length);
+    if (p.form === "maximal") return F(p.S.filter((a) => p.S.every((b) => b === a || !divides(a, b))).length);
+    if (p.form === "chain") {
+      const D = range(1, p.n).filter((d) => p.n % d === 0);
+      const longest = (a) => 1 + Math.max(0, ...D.filter((b) => b !== a && divides(a, b)).map(longest));
+      return F(longest(1));
+    }
+    if (p.form === "powerset") {
+      const subsets = range(0, 2 ** p.k - 1);
+      return F(coverCount(subsets, (a, b) => (a & b) === a));
+    }
+    if (p.form === "linext") return F(allPerms(p.S).filter((order) => order.every((a, i) => order.slice(0, i).every((b) => !divides(a, b) || a === b))).length);
+    throw new Error(`rf.poset: unknown form ${p.form}`);
+  },
+});
+
+// ---------- Automata and languages ----------
+// Strings by listing them, DFAs by running every string through the table,
+// regular expressions with JavaScript's own RegExp, and fewest states by
+// Myhill–Nerode: count prefixes that some ending tells apart.
+const stringsUpTo = (n, abc) => { const out = [""]; let layer = [""]; for (let i = 0; i < n; i++) { layer = layer.flatMap((s) => [...abc].map((c) => s + c)); out.push(...layer); } return out; };
+const exactly = (n, abc) => stringsUpTo(n, abc).filter((s) => s.length === n);
+const runTable = (d, s) => { let q = d.start; for (const c of s) q = d.delta[q][c === "1" ? 1 : 0]; return q; };
+const fullMatch = (re, s) => new RegExp(`^(?:${re})$`).test(s);
+const LANG = {
+  "end in 01": (s) => s.endsWith("01"),
+  "contain 11 somewhere": (s) => s.includes("11"),
+  "have even length": (s) => s.length % 2 === 0,
+  "have at least two 1s": (s) => s.split("1").length - 1 >= 2,
+  "contain no 0 at all": (s) => !s.includes("0"),
+  "start with 1 and end with 0": (s) => s.length >= 2 && s[0] === "1" && s[s.length - 1] === "0",
+  "contain exactly one 1": (s) => s.split("1").length - 1 === 1,
+  "have length at least 2": (s) => s.length >= 2,
+  "never have two 1s in a row": (s) => !s.includes("11"),
+};
+const ones = (s) => s.split("").filter((c) => c === "1").length;
+const DESIGNED = {
+  count1mod: (k) => (s) => ones(s) % k === 0,
+  count0mod: (k) => (s) => (s.length - ones(s)) % k === 0,
+  atleast0: (k) => (s) => s.length - ones(s) >= k,
+  lenmod: (k) => (s) => s.length % k === 0,
+  atleast: (k) => (s) => ones(s) >= k,
+  atmost: (k) => (s) => ones(s) <= k,
+  exactly: (k) => (s) => ones(s) === k,
+  endswith: (w) => (s) => s.endsWith(w),
+  contains: (w) => (s) => s.includes(w),
+  startswith: (w) => (s) => s.startsWith(w),
+  evenEven: () => (s) => (s.length - ones(s)) % 2 === 0 && ones(s) % 2 === 0,
+  divisible: (k) => (s) => [...s].reduce((v, c) => (2 * v + Number(c)) % k, 0) === 0,
+};
+
+Object.assign(verifiers, {
+  "fa.strings": (p) => {
+    const abc = "abcdefghijklmnopqrstuvwxyz".slice(0, p.k ?? 2);
+    if (p.form === "exact") return F(exactly(p.n, abc).length);
+    if (p.form === "atmost") return F(stringsUpTo(p.n, abc).length);
+    const subs = (w) => { const out = new Set(); for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= w.length; j++) out.add(w.slice(i, j)); return out; };
+    if (p.form === "substrings" || p.form === "distinctSubs") return F(subs(p.word).size);
+    if (p.form === "prefixes") return F(new Set(Array.from({ length: p.word.length + 1 }, (_, i) => p.word.slice(0, i))).size);
+    if (p.form === "ends") return F(exactly(p.len, "01").filter((s) => s[0] === p.a && s[s.length - 1] === p.b).length);
+    if (p.form === "concat") return F(new Set(p.L1.flatMap((x) => p.L2.map((y) => x + y))).size);
+    throw new Error(`fa.strings: unknown form ${p.form}`);
+  },
+  "fa.run": (p) => {
+    if (p.form === "end") return runTable(p.d, p.s);
+    return onlyIndex(p.options.map((s) => p.d.accept.includes(runTable(p.d, s))), "fa.run");
+  },
+  "fa.count": (p) => F(exactly(p.n, "01").filter((s) => p.d.accept.includes(runTable(p.d, s))).length),
+  "fa.regex": (p) => {
+    if (p.form === "describe") {
+      const all = stringsUpTo(8, "01"), want = LANG[p.lang];
+      return onlyIndex(p.options.map((re) => all.every((s) => fullMatch(re, s) === want(s))), "fa.regex");
+    }
+    return onlyIndex(p.options.map((s) => fullMatch(p.src, s) === (p.form === "match")), "fa.regex");
+  },
+  "fa.states": (p) => {
+    const inL = DESIGNED[p.form](p.arg), all = stringsUpTo(6, "01");
+    return F(new Set(all.map((x) => all.map((y) => (inL(x + y) ? 1 : 0)).join(""))).size);
+  },
+});

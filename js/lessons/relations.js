@@ -117,4 +117,33 @@ export const relationsLessons = {
       (s === 2 ? bx.map((x, i) => Array.from({ length: ten[i] }, (_, j) => at(s, 2, C(x - 12 + (j % 2) * 24, 132 - Math.floor(j / 2) * 24, 9, `f-${colors[i]}`), "pop", 0.2 + (i + j * 3) * 0.12)).join("")).join("") : "") +
       scene(s, 2, [[T(160, 30, "10 items in 3 boxes", "", 13), "fade", 0.1], [T(160, 50, "some box gets at least ⌈10/3⌉ = 4", "f-gold", 13), "fade", 1.6], [T(160, 184, "to force r in one box: k(r − 1) + 1 items", "f-muted", 11), "fade", 2.0]]));
   },
+
+  "rf.poset": (s) => {
+    const p = { 1: [120, 172], 2: [70, 124], 3: [170, 124], 4: [40, 76], 6: [130, 76], 12: [85, 28] };
+    const covers = [[1, 2], [1, 3], [2, 4], [2, 6], [3, 6], [4, 12], [6, 12]];
+    const edge = ([a, b], c = "s-muted") => {
+      const [x1, y1] = p[a], [x2, y2] = p[b], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+      return L(x1 + ux * 15, y1 + uy * 15, x2 - ux * 15, y2 - uy * 15, c);
+    };
+    const nodes = Object.entries(p).map(([k, q]) => dot(q[0], q[1], k, "f-panel s-gold", 14, "", 13)).join("");
+    const mid = ([a, b]) => [(p[a][0] + p[b][0]) / 2, (p[a][1] + p[b][1]) / 2];
+    return stage(196,
+      (s >= 1 ? covers.map((e, i) => at(s, 1, edge(e, s === 2 ? "s-green" : "s-text"), "draw", 0.2 + i * 0.3)).join("") : "") +
+      nodes +
+      scene(s, 0, [
+        [T(306, 50, "2 divides 4,", "", 12, "end") + T(306, 68, "4 doesn't divide 2", "", 12, "end"), "fade", 0.2],
+        [T(306, 104, "2 and 3: neither", "f-blue", 12, "end") + T(306, 122, "divides the other", "f-blue", 12, "end"), "fade", 0.9],
+        [T(306, 166, "a partial order", "f-gold", 13, "end"), "fade", 1.5],
+      ]) +
+      scene(s, 1, [
+        [P("M106,170 Q14,166 34,90", "s-red dash"), "fade", 2.4],
+        [T(306, 104, "no 1–4 edge:", "f-red", 12, "end") + T(306, 122, "2 is in between", "f-red", 12, "end"), "fade", 2.9],
+        [T(306, 50, "draw only covers", "", 12, "end"), "fade", 0.2],
+      ]) +
+      scene(s, 2, [
+        [covers.map((e, i) => { const [x, y] = mid(e); return dot(x + (e[0] === 1 && e[1] === 2 ? -8 : 0), y, String(i + 1), "f-green s-green", 8, "f-dark", 10); }).join(""), "pop", 0.3],
+        [T(306, 76, "7 edges", "f-green", 16, "end"), "fade", 1.0],
+        [T(306, 104, "each multiplies", "", 12, "end") + T(306, 122, "by one prime", "", 12, "end"), "fade", 1.5],
+      ]));
+  },
 };

@@ -26,6 +26,7 @@ for (const skill of ALL_SKILLS) {
     assertTexRenders(skill.primer.problem, `${skill.id} primer`);
     assert.ok(verifiers[skill.id] || skill.id === "c.order", `${skill.id} has no brute-force verifier`);
     for (const s of skill.primer.steps) assertTexRenders(s, `${skill.id} primer step`);
+    if (skill.primer.display) assertTexRenders(`$${skill.primer.display}$`, `${skill.id} primer display`);
   });
 
   for (const tier of [1, 2, 3]) {
@@ -35,6 +36,7 @@ for (const skill of ALL_SKILLS) {
         const where = `${skill.id} t${tier} seed ${seed}`;
         assertTexRenders(p.prompt, where);
         if (p.code) assert.ok(!/undefined|NaN/.test(p.code), `${where}: junk in code`);
+        if (p.display) assertTexRenders(`$${p.display}$`, `${where} display`);
         assert.ok(p.solution.length >= 1, `${where}: no solution steps`);
         for (const s of p.solution) assertTexRenders(s, where);
 
