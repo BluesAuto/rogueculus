@@ -107,4 +107,35 @@ export const countingLessons = {
       ]) +
       scene(s, 2, [[chips(160, 50, words, { size: 14, h: 28, gap: 5 }).svg, "pop", 0.2], [T(160, 120, "24 ÷ (2! × 2!) = 24 ÷ 4 = 6", "f-gold", 16), "fade", 0.9], [T(160, 146, "divide out the swaps you can't see", "f-muted", 12), "fade", 1.4]]));
   },
+
+  "c.binom": (s) => {
+    const pick = [false, true, false, true, false];
+    const factors = pick.map((x, i) => {
+      const x0 = 13 + i * 60;
+      return R(x0, 26, 54, 32, "f-panel s-muted", 6) + T(x0 + 14, 47, "1", x || s > 0 ? "" : "f-green", 15) + T(x0 + 27, 47, "+", "f-muted", 13) + T(x0 + 40, 47, "x", "", 15);
+    }).join("");
+    const glow = pick.map((x, i) => (x ? R(13 + i * 60 + 30, 30, 20, 24, "f-none s-gold thick", 5) : R(13 + i * 60 + 5, 30, 20, 24, "f-none s-green", 5))).join("");
+    const rows = [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1], [1, 5, 10, 10, 5, 1]];
+    const px = (r, i) => 160 + (i - r / 2) * 40, py = (r) => 22 + r * 24;
+    const tri = rows.map((row, r) => row.map((v, i) => T(px(r, i), py(r), String(v), r === 5 && i === 2 ? "f-gold" : r === 4 && (i === 1 || i === 2) ? "f-blue" : "f-muted", r === 5 && i === 2 ? 16 : 13)).join("")).join("");
+    return stage(196,
+      (s === 0 ? factors + at(s, 0, glow, "pop", 0.4) : "") +
+      scene(s, 0, [
+        [T(160, 92, "x from 2 of the 5 factors, 1 from the rest", "f-muted", 12), "fade", 1.0],
+        [T(160, 124, "each way gives one x²", "", 13), "fade", 1.5],
+        [T(160, 156, "how many ways? choose 2 of 5", "f-gold", 14), "fade", 2.0],
+      ]) +
+      (s === 1 ? at(s, 1, tri, "fade", 0.2) : "") +
+      scene(s, 1, [
+        [L(px(4, 1), py(4) + 4, px(5, 2) - 4, py(5) - 12, "s-blue thin") + L(px(4, 2), py(4) + 4, px(5, 2) + 4, py(5) - 12, "s-blue thin"), "draw", 1.0],
+        [T(160, 184, "row 5, entry 2: C(5, 2) = 10", "f-gold", 14), "fade", 1.6],
+        [T(304, 88, "4 + 6", "f-blue", 12, "end"), "fade", 1.3],
+      ]) +
+      scene(s, 2, [
+        [T(160, 46, "(a + b)ⁿ = Σ C(n, k) aᵏ bⁿ⁻ᵏ", "", 16), "fade", 0.2],
+        [T(160, 96, "(2x + 1)⁴, the x³ term:", "", 13), "fade", 0.8],
+        [T(160, 124, "C(4, 3) · 2³ · 1¹ = 4 · 8 = 32", "f-gold", 15), "fade", 1.4],
+        [T(160, 164, "the 2 comes along every time x is picked", "f-muted", 12), "fade", 2.0],
+      ]));
+  },
 };

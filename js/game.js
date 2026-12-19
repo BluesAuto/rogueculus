@@ -49,7 +49,7 @@ export function newRun(profile, seed = newSeed(), { mode = "short" } = {}) {
     mode, floor: 1, floors: mode === "long" ? LONG_FLOORS : 1, bossesBeaten: [],
     at: null, path: [], hp: START_HP, maxHp: START_HP, lemmas: [],
     phase: "map", fight: null, reward: null, restHealed: 0,
-    retry: [], lastSkill: null, llnBonus: 0, solved: [],
+    retry: [], lastSkill: null, lastTopic: null, llnBonus: 0, solved: [],
     missed: [], fixed: [], // skills missed this run, and those answered right afterward
     stats: { correct: 0, wrong: 0, nodes: 0 },
     result: null, startedAt: Date.now(),
@@ -140,7 +140,7 @@ function nextProblem(profile, run, rng, { exclude = null } = {}) {
 
 // A short fingerprint of a problem's text, numbers, picture and options.
 export function problemKey(p) {
-  const text = p.prompt + "|" + (p.code ?? "") + "|" + JSON.stringify(p.graph ?? null) + "|" + JSON.stringify(p.choices ?? null);
+  const text = p.prompt + "|" + (p.code ?? "") + "|" + JSON.stringify(p.graph ?? null) + "|" + JSON.stringify(p.choices ?? null) + (p.display ? `|${p.display}` : "");
   let h = 0x811c9dc5; // FNV-1a
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(36);
@@ -296,6 +296,8 @@ export function submitAnswer(profile, run, input, elapsedMs = null, { confidence
     if (has(run, "divide") && skill.kind === "choice") { dmg += 4; fb.notes.push("Divide and Conquer +4"); }
     run.solved ??= []; // runs saved before Update 5
     if (has(run, "dynamic") && run.solved.includes(skill.id)) { dmg += 3; fb.notes.push("Dynamic Programming +3"); }
+    if (has(run, "balanced") && run.hp >= run.maxHp / 2) { dmg += 2; fb.notes.push("Balanced Tree +2"); }
+    if (has(run, "xor") && run.lastTopic && run.lastTopic !== skill.topic) { dmg += 3; fb.notes.push("Exclusive Or +3"); }
     if (run.llnBonus) { dmg += run.llnBonus; fb.notes.push(`Large Numbers +${run.llnBonus}`); }
     if (profile.settings.speedBonus && elapsedMs != null && !assisted) {
       if (st.bestMs != null && elapsedMs < st.bestMs) { dmg += 2; fb.notes.push("New personal best +2"); }
@@ -307,6 +309,8 @@ export function submitAnswer(profile, run, input, elapsedMs = null, { confidence
     if (has(run, "amortized") && f.correctCount % 3 === 0) { dmg *= 2; fb.notes.push("Amortized ×2"); }
     if (has(run, "shortest") && f.correctCount === 1) { dmg *= 2; fb.notes.push("Shortest Path ×2"); }
     if (assisted) { dmg = Math.ceil(dmg / 2); fb.notes.push("Used Notes: half damage, no mastery gain"); }
+    if (has(run, "accepting") && f.hp < f.maxHp / 4 && dmg < f.hp) { dmg = f.hp; fb.notes.push("Accepting State: finished off"); }
+    run.lastTopic = skill.topic;
     if (has(run, "orthogonal") && skill.topic === "linalg" && !f.shielded) { f.shielded = true; fb.notes.push("Orthogonality: next charged hit cancelled"); }
     if (has(run, "lln") && skill.topic === "probability") run.llnBonus += 1;
     if (has(run, "memoize") && st.box > M.MASTERED_BOX) heal(run, fb, 2, "Memoize"); // was mastered before this answer
