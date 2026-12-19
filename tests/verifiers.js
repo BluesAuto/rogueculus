@@ -843,3 +843,136 @@ Object.assign(verifiers, {
     for (let L = 1; ; L++) if (maxSpread(p.k, L, p.n) >= p.n) return F(L);
   },
 });
+
+// ---------- Trees ----------
+// Sizes by building the trees node by node and counting, traversals with an
+// explicit stack, BSTs with linked nodes, heaps by counting ancestors and by
+// a recursive sink, and spanning trees by trying every set of n − 1 edges.
+
+const perfectTree = (h) => ({ kids: h === 0 ? [] : [perfectTree(h - 1), perfectTree(h - 1)] });
+const countNodes = (t, keep = () => true) => (keep(t) ? 1 : 0) + t.kids.reduce((s, k) => s + countNodes(k, keep), 0);
+const isLeaf = (t) => t.kids.length === 0;
+// A full m-ary tree grown from one leaf, giving the oldest leaf m children each time.
+function grownTree(m, growths) {
+  const root = { kids: [] }, leaves = [root];
+  for (let k = 0; k < growths; k++) {
+    const leaf = leaves.shift();
+    for (let c = 0; c < m; c++) { const kid = { kids: [] }; leaf.kids.push(kid); leaves.push(kid); }
+  }
+  return root;
+}
+const growUntilLeaves = (m, L) => { let k = 0; while (countNodes(grownTree(m, k), isLeaf) < L) k++; return grownTree(m, k); };
+// A complete binary tree of n nodes, filled level by level: each new node hangs
+// off the oldest node that still has room. Nodes keep their fill index.
+function completeTree(n) {
+  const nodes = [{ i: 0, kids: [], parent: null }], open = [nodes[0]];
+  for (let i = 1; i < n; i++) {
+    const p = open[0], node = { i, kids: [], parent: p };
+    p.kids.push(node); nodes.push(node); open.push(node);
+    if (p.kids.length === 2) open.shift();
+  }
+  return nodes;
+}
+
+function stackOrder(left, right, kind) {
+  const out = [];
+  if (kind === "pre") {
+    const st = [0];
+    while (st.length) { const v = st.pop(); out.push(v); if (right[v] >= 0) st.push(right[v]); if (left[v] >= 0) st.push(left[v]); }
+  } else if (kind === "in") {
+    const st = [];
+    let v = 0;
+    while (v >= 0 || st.length) { while (v >= 0) { st.push(v); v = left[v]; } v = st.pop(); out.push(v); v = right[v]; }
+  } else { // postorder is (node, right, left) read backwards
+    const st = [0];
+    while (st.length) { const v = st.pop(); out.unshift(v); if (left[v] >= 0) st.push(left[v]); if (right[v] >= 0) st.push(right[v]); }
+  }
+  return out;
+}
+
+function linkedBst(keys) {
+  const insert = (node, k) => {
+    if (!node) return { k, l: null, r: null };
+    if (k < node.k) node.l = insert(node.l, k); else node.r = insert(node.r, k);
+    return node;
+  };
+  return keys.reduce((root, k) => insert(root, k), null);
+}
+
+function connects(n, edges) {
+  const seen = new Set([0]), stack = [0];
+  while (stack.length) {
+    const u = stack.pop();
+    for (const [a, b] of edges) for (const [x, y] of [[a, b], [b, a]]) if (x === u && !seen.has(y)) { seen.add(y); stack.push(y); }
+  }
+  return seen.size === n;
+}
+function chooseK(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length < k) return [];
+  const [head, ...rest] = arr;
+  return [...chooseK(rest, k - 1).map((c) => [head, ...c]), ...chooseK(rest, k)];
+}
+
+Object.assign(verifiers, {
+  "t.size": (p) => {
+    if (p.form === "perfect") return F(countNodes(perfectTree(p.h)));
+    if (p.form === "leaves") return F(countNodes(perfectTree(p.h), isLeaf));
+    if (p.form === "fullLeaves") return F(countNodes(grownTree(2, p.i), isLeaf));
+    if (p.form === "fullTotal") return F(countNodes(growUntilLeaves(2, p.L)));
+    if (p.form === "mary") return F(countNodes(grownTree(p.m, p.i)));
+    if (p.form === "maryLeaves") return F(countNodes(growUntilLeaves(p.m, p.L), (t) => !isLeaf(t)));
+    if (p.form === "minHeight") { let h = 0; while (countNodes(perfectTree(h)) < p.n) h++; return F(h); }
+    if (p.form === "heapLeaves") return F(completeTree(p.n).filter((t) => !t.kids.length).length);
+    if (p.form === "tournament") { let left = p.p, matches = 0; while (left > 1) { const m = Math.floor(left / 2); matches += m; left -= m; } return F(matches); }
+    throw new Error(`t.size: unknown form ${p.form}`);
+  },
+  "t.traverse": (p) => {
+    const want = stackOrder(p.left, p.right, p.kind).map((v) => p.labels[v]).join(" ");
+    return onlyIndex(p.options.map((o) => o === want), "t.traverse");
+  },
+  "t.bst": (p) => {
+    const root = linkedBst(p.keys);
+    const visits = (x) => { let c = 0; for (let t = root; t; t = x < t.k ? t.l : t.r) { c++; if (t.k === x) break; } return c; };
+    if (p.form === "search" || p.form === "miss") return F(visits(p.x));
+    if (p.form === "height") { let level = [root], h = -1; while (level.length) { h++; level = level.flatMap((t) => [t.l, t.r].filter(Boolean)); } return F(h); }
+    const all = []; const walk = (t) => { if (t) { all.push(t); walk(t.l); walk(t.r); } }; walk(root);
+    if (p.form === "leaves") return F(all.filter((t) => !t.l && !t.r).length);
+    if (p.form === "parent") return F(all.find((t) => t.l?.k === p.x || t.r?.k === p.x).k);
+    if (p.form === "delroot") return F(Math.min(...all.filter((t) => t.k > root.k).map((t) => t.k)));
+    throw new Error(`t.bst: unknown form ${p.form}`);
+  },
+  "t.heap": (p) => {
+    if (p.form === "left" || p.form === "right" || p.form === "parent") {
+      const nodes = completeTree(Math.max(p.i, 1) * 2 + 3);
+      const node = nodes[p.i];
+      return F(p.form === "parent" ? node.parent.i : node.kids[p.form === "left" ? 0 : 1].i);
+    }
+    if (p.form === "insert") {
+      const nodes = completeTree(p.heap.length + 1), anc = [];
+      for (let t = nodes[p.heap.length].parent; t; t = t.parent) anc.unshift(t.i);
+      const bigger = anc.filter((i) => p.heap[i] > p.v);
+      return F(p.ask === "swaps" ? bigger.length : bigger.length ? bigger[0] : p.heap.length);
+    }
+    const a = [p.heap[p.heap.length - 1], ...p.heap.slice(1, -1)];
+    const sink = (i) => {
+      const kids = [2 * i + 1, 2 * i + 2].filter((c) => c < a.length);
+      if (!kids.length) return 0;
+      const c = kids.reduce((m, k) => (a[k] < a[m] ? k : m));
+      if (a[c] >= a[i]) return 0;
+      [a[c], a[i]] = [a[i], a[c]];
+      return 1 + sink(c);
+    };
+    const swaps = sink(0);
+    return F(p.ask === "swaps" ? swaps : a[p.k]);
+  },
+  "t.mst": (p) => {
+    let best = null;
+    for (const set of chooseK(p.g.edges, p.g.n - 1)) {
+      if (!connects(p.g.n, set)) continue;
+      const cost = set.reduce((s, e) => s + e[2], 0);
+      if (!best || cost < best.cost) best = { cost, top: Math.max(...set.map((e) => e[2])) };
+    }
+    return F(p.form === "heaviest" ? best.top : best.cost);
+  },
+});

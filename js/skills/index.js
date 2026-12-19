@@ -10,12 +10,13 @@ import { calculusSkills } from "./calculus.js";
 import { statsSkills } from "./stats.js";
 import { recurSkills } from "./recur.js";
 import { relationsSkills } from "./relations.js";
+import { treeSkills } from "./trees.js";
 
 // Topics and their unlock prerequisites. Foundations opens first, then:
 //   Foundations -> Sets & logic -> Counting -> Probability -> Statistics
 //                  Sets & logic -> Number theory
 //                  Sets & logic -> Relations & functions
-//                                  Counting -> Graphs
+//                                  Counting -> Graphs -> Trees
 //   Foundations -> Big-O -> Linear algebra
 //                  Big-O -> Recurrences
 //   Foundations -> Calculus for ML
@@ -34,6 +35,7 @@ export const TOPICS = [
   { id: "stats", name: "Statistics", requires: "probability", skills: statsSkills },
   { id: "recur", name: "Recurrences", requires: "bigo", skills: recurSkills },
   { id: "relations", name: "Relations & functions", requires: "logic", skills: relationsSkills },
+  { id: "trees", name: "Trees", requires: "graphs", skills: treeSkills },
 ];
 
 export const ALL_SKILLS = TOPICS.flatMap((t) => t.skills);

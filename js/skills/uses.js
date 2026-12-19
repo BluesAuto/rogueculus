@@ -79,4 +79,10 @@ export const USES = {
   "rf.props": "Java's sort can crash with \"Comparison method violates its general contract\" when a comparator isn't transitive. Sorting assumes a well-behaved relation.",
   "rf.classes": "Hash table buckets and SQL `GROUP BY` both split data into equivalence classes: rows with the same key land together.",
   "rf.pigeon": "Hash collisions are unavoidable once there are more inputs than hash values, and no lossless compressor can shrink every file. Both are pigeonhole.",
+  // Trees
+  "t.size": "A balanced tree of height 30 can hold over 2 billion keys, so a search touches at most 31 of them. Database B-trees push the same idea with hundreds of children per node.",
+  "t.traverse": "Inorder on a search tree lists keys in sorted order. Deleting a folder tree is postorder (contents first), and copying or saving one to a file is preorder.",
+  "t.bst": "Java's TreeMap and C++'s std::map are balanced search trees. Feed already-sorted keys to a plain BST and it turns into a linked list, so search drops to O(n).",
+  "t.heap": "Python's `heapq` keeps a min-heap in a plain list, children at 2i + 1 and 2i + 2. Priority queues, Dijkstra's algorithm and OS task schedulers run on heaps.",
+  "t.mst": "The cheapest cable or pipe network that connects every building is an MST. Kruskal also clusters data: stop before the last few edges and the pieces are the clusters.",
 };
